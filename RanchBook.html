@@ -1,0 +1,2318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🐄 RanchBook</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Source+Sans+3:wght@300;400;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+
+:root {
+  --bg: #0f1a0f; --card: #1a2e1a; --card-hov: #1f351f;
+  --green: #4a7c59; --green-bright: #6db87e; --green-dark: #2d5a3d;
+  --amber: #c9902a; --amber-light: #f0b445;
+  --red: #c0392b; --red-light: #e74c3c;
+  --text: #e8f0e9; --text-muted: #8fa898; --text-dim: #5a7060;
+  --border: #2a3f2a; --border-light: #3a5a3a;
+  --input: #111d11; --input-border: #3a5a3a;
+}
+*,*::before,*::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: 'Source Sans 3', sans-serif; min-height: 100vh; font-size: 14px; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--card); }
+::-webkit-scrollbar-thumb { background: var(--green); border-radius: 3px; }
+
+input, select, textarea {
+  background: var(--input); color: var(--text); border: 1px solid var(--input-border);
+  border-radius: 6px; padding: 8px 12px; font-family: 'Source Sans 3', sans-serif;
+  font-size: 14px; width: 100%; outline: none; transition: border .2s;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--green-bright); }
+select option { background: var(--card); }
+button { cursor: pointer; font-family: 'Source Sans 3', sans-serif; transition: all .15s; border: none; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+
+table { width: 100%; border-collapse: collapse; }
+th { background: var(--green-dark); color: var(--green-bright); font-size: 11px; font-weight: 700;
+     letter-spacing: .08em; text-transform: uppercase; padding: 10px 14px; text-align: left; white-space: nowrap; }
+td { padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 14px; vertical-align: middle; }
+tr:hover td { background: var(--card-hov); }
+
+.mono { font-family: 'JetBrains Mono', monospace; }
+.serif { font-family: 'Playfair Display', serif; }
+.tag { display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+.pill-active   { background:#1a3d22; color:#6db87e; border:1px solid #2d5a3d; }
+.pill-sold     { background:#3d2a1a; color:#c9902a; border:1px solid #5a3d1a; }
+.pill-deceased { background:#3d1a1a; color:#c0392b; border:1px solid #5a1a1a; }
+.pill-cow    { background:#1e3545; color:#5ba3d0; }
+.pill-bull   { background:#3d1e3d; color:#c084d0; }
+.pill-heifer { background:#1a3d22; color:#6db87e; }
+.pill-steer  { background:#3d2a1a; color:#c9902a; }
+.pill-calf   { background:#3d3d1a; color:#c9c02a; }
+
+/* Layout */
+#app { display: flex; flex-direction: column; min-height: 100vh; }
+
+/* ── Desktop header ── */
+#header {
+  background: var(--card); border-bottom: 1px solid var(--border);
+  padding: 0 24px; display: flex; align-items: center; gap: 24px;
+  position: sticky; top: 0; z-index: 100;
+}
+#logo { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 900; color: var(--green-bright); padding: 16px 0; white-space: nowrap; }
+#nav { display: flex; gap: 2px; overflow-x: auto; flex: 1; }
+.nav-btn {
+  background: transparent; color: var(--text-muted); padding: 18px 14px;
+  font-size: 13px; font-weight: 600; border-bottom: 2px solid transparent; white-space: nowrap;
+}
+.nav-btn.active { background: var(--green-dark); color: var(--green-bright); border-bottom-color: var(--green-bright); }
+#year-sel { display: flex; align-items: center; gap: 8px; margin-left: auto; padding-left: 16px; }
+#year-sel label { font-size: 12px; color: var(--text-dim); }
+#year-sel select { width: 90px; padding: 6px 10px; }
+#sync-status { font-size: 12px; padding: 4px 10px; border-radius: 12px; white-space: nowrap; }
+.sync-ok   { background: #1a3d22; color: #6db87e; }
+.sync-busy { background: #3d3d1a; color: #c9c02a; }
+.sync-err  { background: #3d1a1a; color: #e74c3c; }
+.sync-off  { background: #2a2a2a; color: #888; }
+
+#content { flex: 1; padding: 28px; max-width: 1400px; margin: 0 auto; width: 100%; }
+
+/* ── Mobile bottom tab bar (portrait-first) ── */
+#mobile-header { display: none; }
+#bottom-nav    { display: none; }
+
+@media (max-width: 640px) {
+  /* Hide desktop header nav, show slim mobile top bar */
+  #header { display: none; }
+
+  #mobile-header {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--card); border-bottom: 1px solid var(--border);
+    padding: 12px 16px; position: sticky; top: 0; z-index: 100;
+  }
+  #mobile-logo { font-family: 'Playfair Display', serif; font-size: 20px; font-weight: 900; color: var(--green-bright); }
+  #mobile-top-right { display: flex; align-items: center; gap: 8px; }
+  #mobile-top-right select { width: 80px; padding: 5px 8px; font-size: 13px; }
+  #mobile-sync { font-size: 11px; padding: 3px 8px; border-radius: 10px; }
+
+  /* Content sits above bottom nav */
+  #content { padding: 16px 14px 100px; }
+
+  /* Fixed bottom tab bar */
+  #bottom-nav {
+    display: flex; position: fixed; bottom: 0; left: 0; right: 0; z-index: 200;
+    background: var(--card); border-top: 1px solid var(--border-light);
+    padding: 6px 0 max(6px, env(safe-area-inset-bottom));
+    box-shadow: 0 -4px 24px #000a;
+  }
+  .bnav-btn {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    background: transparent; border: none; color: var(--text-dim);
+    font-size: 9px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+    padding: 6px 2px; cursor: pointer; transition: all .15s; position: relative;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .bnav-btn .bnav-icon {
+    font-size: 22px; line-height: 1; transition: transform .15s;
+  }
+  .bnav-btn.active { color: var(--green-bright); }
+  .bnav-btn.active .bnav-icon { transform: scale(1.15); }
+  .bnav-btn.active::before {
+    content: ''; position: absolute; top: 0; left: 20%; right: 20%;
+    height: 2px; background: var(--green-bright); border-radius: 0 0 3px 3px;
+  }
+  .bnav-btn:active .bnav-icon { transform: scale(0.92); }
+
+  /* "More" overflow tray */
+  #more-tray {
+    position: fixed; bottom: 70px; left: 12px; right: 12px; z-index: 300;
+    background: var(--card); border: 1px solid var(--border-light);
+    border-radius: 16px; padding: 8px;
+    box-shadow: 0 8px 32px #000c;
+    display: none; grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  #more-tray.open { display: grid; }
+  .tray-btn {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--bg); border: none; color: var(--text);
+    padding: 12px 14px; border-radius: 10px; font-size: 14px; font-weight: 600;
+    cursor: pointer; text-align: left; transition: background .15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tray-btn:active { background: var(--green-dark); }
+  .tray-btn.active { background: var(--green-dark); color: var(--green-bright); }
+  .tray-btn .tray-icon { font-size: 20px; }
+  #tray-backdrop {
+    display: none; position: fixed; inset: 0; z-index: 250; background: #0006;
+  }
+  #tray-backdrop.open { display: block; }
+
+  /* Responsive grid fixes */
+  .form-grid { grid-template-columns: 1fr; }
+  .span-2 { grid-column: 1; }
+  .grid-2 { grid-template-columns: 1fr; }
+  .grid-3-1 { grid-template-columns: 1fr; }
+}
+
+/* Cards */
+.card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 12px; padding: 24px;
+}
+.card-sm { padding: 16px; }
+.grid-auto { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.grid-3-1 { display: grid; grid-template-columns: 1fr 280px; gap: 20px; }
+
+/* Buttons */
+.btn { padding: 9px 20px; border-radius: 7px; font-weight: 600; font-size: 14px; }
+.btn-primary { background: var(--green); color: #fff; }
+.btn-primary:hover { background: #5a9469; }
+.btn-secondary { background: transparent; color: var(--text-muted); border: 1px solid var(--border); }
+.btn-danger { background: transparent; color: var(--red); border: 1px solid #c0392b44; padding: 7px 14px; font-size: 13px; border-radius: 7px; }
+.btn-ghost { background: transparent; color: var(--green-bright); padding: 7px 14px; font-size: 13px; border-radius: 7px; }
+.btn-ghost:hover { background: var(--green-dark); }
+
+/* Section title */
+.section-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.section-title h2 { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700; color: var(--green-bright); }
+
+/* Form fields */
+.field { margin-bottom: 16px; }
+.field label { display: block; font-size: 12px; font-weight: 700; color: var(--text-muted); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 6px; }
+
+/* Modal */
+.modal-overlay {
+  position: fixed; inset: 0; background: #000a; z-index: 1000;
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+}
+.modal-box {
+  background: var(--card); border: 1px solid var(--border-light);
+  border-radius: 14px; width: 100%; max-width: 680px; max-height: 90vh; overflow: auto;
+}
+.modal-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 20px 24px; border-bottom: 1px solid var(--border);
+}
+.modal-header span { font-family: 'Playfair Display', serif; font-size: 20px; font-weight: 700; }
+.modal-close { background: none; color: var(--text-muted); font-size: 24px; line-height: 1; }
+.modal-body { padding: 24px; }
+.modal-footer { display: flex; gap: 12px; justify-content: flex-end; margin-top: 8px; }
+
+/* Form grid */
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.span-2 { grid-column: 1 / -1; }
+
+/* Stat card */
+.stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+.stat-icon { font-size: 26px; margin-bottom: 4px; }
+.stat-value { font-family: 'Playfair Display', serif; font-size: 26px; font-weight: 700; }
+.stat-label { font-size: 12px; font-weight: 700; color: var(--text-muted); margin-top: 2px; letter-spacing: .04em; text-transform: uppercase; }
+.stat-sub { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
+
+/* Bar */
+.bar-track { height: 7px; background: var(--bg); border-radius: 4px; overflow: hidden; }
+.bar-fill { height: 100%; background: var(--green); border-radius: 4px; transition: width .5s; }
+
+/* Alert */
+.alert { padding: 12px 16px; border-radius: 8px; font-size: 13px; line-height: 1.6; margin-bottom: 16px; }
+.alert-info  { background: #1a2e3d; border: 1px solid #2a4a5d; color: #7ab8d8; }
+.alert-warn  { background: #3d2e1a; border: 1px solid #5d4a2a; color: #d8a87a; }
+.alert-success { background: #1a3d22; border: 1px solid #2d5a3d; color: #6db87e; }
+
+/* Setup page */
+.setup-step { display: flex; gap: 16px; margin-bottom: 24px; align-items: flex-start; }
+.step-num { background: var(--green); color: #fff; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; flex-shrink: 0; margin-top: 2px; }
+.step-body h3 { font-size: 15px; font-weight: 700; color: var(--green-bright); margin-bottom: 6px; }
+.step-body p { color: var(--text-muted); line-height: 1.7; font-size: 14px; }
+.step-body code { background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--amber-light); }
+.step-body .code-block { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; margin-top: 8px; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--amber-light); word-break: break-all; line-height: 1.6; }
+
+/* Loading */
+#loading { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 60vh; gap: 16px; }
+.spinner { width: 40px; height: 40px; border: 3px solid var(--border); border-top-color: var(--green-bright); border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Schedule F line row */
+.sf-line { display: flex; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.sf-line-num { width: 70px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--text-dim); }
+.sf-line-label { flex: 1; color: var(--text-muted); }
+.sf-line-amt { font-family: 'JetBrains Mono', monospace; font-size: 14px; text-align: right; min-width: 120px; }
+.sf-line.bold .sf-line-label { color: var(--text); font-weight: 700; }
+.sf-line.bold .sf-line-amt { font-size: 16px; font-weight: 700; }
+.sf-line.highlight { background: #1a2e1a; border-radius: 6px; padding: 9px 8px; }
+.sf-line.highlight .sf-line-amt { color: var(--amber-light); }
+
+/* Filter bar */
+.filter-bar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 20px; }
+.filter-bar select, .filter-bar input { width: auto; }
+.filter-bar .spacer { flex: 1; }
+
+/* Total row in table */
+tr.total-row td { background: var(--green-dark); font-weight: 700; color: var(--green-bright); }
+
+/* Sortable table headers */
+th.sortable { cursor: pointer; user-select: none; }
+th.sortable:hover { background: var(--green); color: #fff; }
+th.sort-asc::after  { content: ' ↑'; color: var(--amber-light); }
+th.sort-desc::after { content: ' ↓'; color: var(--amber-light); }
+.receipt-drop {
+  border: 2px dashed var(--border-light); border-radius: 10px;
+  padding: 24px; text-align: center; cursor: pointer; transition: all .2s; background: var(--bg);
+}
+.receipt-drop:hover, .receipt-drop.dragover { border-color: var(--green-bright); background: var(--green-dark); }
+.receipt-drop input[type=file] { display: none; }
+.receipt-preview { max-width: 100%; max-height: 200px; border-radius: 8px; margin-top: 12px; border: 1px solid var(--border); }
+.scan-pulse { width: 44px; height: 44px; border: 3px solid var(--green-dark); border-top-color: var(--green-bright); border-radius: 50%; animation: spin .8s linear infinite; }
+.receipt-link { color: var(--green-bright); text-decoration: none; font-size: 13px; }
+.receipt-link:hover { text-decoration: underline; }
+.receipt-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--green-bright); background: var(--green-dark); padding: 2px 8px; border-radius: 10px; border: 1px solid var(--green); }
+
+
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- Desktop header -->
+  <div id="header">
+    <div id="logo">🐄 RanchBook</div>
+    <div id="nav">
+      <button class="nav-btn" data-tab="dashboard">🏡 Dashboard</button>
+      <button class="nav-btn" data-tab="herd">🐄 Herd</button>
+      <button class="nav-btn" data-tab="breeding">🌱 Breeding</button>
+      <button class="nav-btn" data-tab="income">💰 Income</button>
+      <button class="nav-btn" data-tab="expenses">📋 Expenses</button>
+      <button class="nav-btn" data-tab="mileage">🚗 Mileage</button>
+      <button class="nav-btn" data-tab="schedF">🗂 Schedule F</button>
+      <button class="nav-btn" data-tab="setup">⚙️ Setup</button>
+    </div>
+    <div id="year-sel">
+      <label>Tax Year</label>
+      <select id="year-picker">
+        <option>2022</option><option>2023</option><option>2024</option>
+        <option selected>2025</option><option>2026</option>
+      </select>
+    </div>
+    <div id="sync-status" class="sync-off">⚙ Not configured</div>
+  </div>
+
+  <!-- Mobile top bar -->
+  <div id="mobile-header">
+    <div id="mobile-logo">🐄 RanchBook</div>
+    <div id="mobile-top-right">
+      <select id="year-picker-mobile">
+        <option>2022</option><option>2023</option><option>2024</option>
+        <option selected>2025</option><option>2026</option>
+      </select>
+      <div id="mobile-sync" class="sync-off">⚙</div>
+    </div>
+  </div>
+
+  <!-- Mobile "More" tray backdrop -->
+  <div id="tray-backdrop" onclick="closeTray()"></div>
+
+  <!-- Mobile "More" overflow tray -->
+  <div id="more-tray">
+    <button class="tray-btn" data-tab="breeding" onclick="navTo('breeding')"><span class="tray-icon">🌱</span> Breeding</button>
+    <button class="tray-btn" data-tab="mileage"  onclick="navTo('mileage')"><span class="tray-icon">🚗</span> Mileage</button>
+    <button class="tray-btn" data-tab="schedF"   onclick="navTo('schedF')"><span class="tray-icon">🗂</span> Schedule F</button>
+    <button class="tray-btn" data-tab="setup"    onclick="navTo('setup')"><span class="tray-icon">⚙️</span> Setup</button>
+  </div>
+  <!-- Mobile bottom nav bar -->
+  <nav id="bottom-nav">
+    <button class="bnav-btn" data-tab="dashboard" onclick="navTo('dashboard')">
+      <span class="bnav-icon">🏡</span><span>Home</span>
+    </button>
+    <button class="bnav-btn" data-tab="herd" onclick="navTo('herd')">
+      <span class="bnav-icon">🐄</span><span>Herd</span>
+    </button>
+    <button class="bnav-btn" data-tab="income" onclick="navTo('income')">
+      <span class="bnav-icon">💰</span><span>Income</span>
+    </button>
+    <button class="bnav-btn" data-tab="expenses" onclick="navTo('expenses')">
+      <span class="bnav-icon">📋</span><span>Expenses</span>
+    </button>
+    <button class="bnav-btn" id="more-btn" onclick="toggleTray()">
+      <span class="bnav-icon">☰</span><span>More</span>
+    </button>
+  </nav>
+
+  <div id="content">
+    <div id="loading"><div class="spinner"></div><p style="color:var(--text-muted)">Loading RanchBook...</p></div>
+  </div>
+</div>
+
+<!-- Modal container -->
+<div id="modal" class="modal-overlay" style="display:none">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span id="modal-title"></span>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+// CONFIG & CONSTANTS
+// ═══════════════════════════════════════════════════
+const SHEETS_CONFIG_KEY = 'ranchbook_config';
+const GAPI_CLIENT_ID_KEY = 'ranchbook_gapi';
+let gapiTokenClient = null;
+let driveAccessToken = null;
+const IRS_RATES = {2022:0.585,2023:0.655,2024:0.67,2025:0.70,2026:0.70};
+const EXPENSE_CATS = ["Feed & Supplements","Fuel & Oil","Labor Hired","Repairs & Maintenance","Seed & Plants","Taxes","Insurance","Veterinary & Medicine","Chemicals & Fertilizer","Custom Hire","Depreciation","Land Rent / Lease","Other Expenses"];
+const INCOME_CATS = ["Livestock","Crop","Government","Other"];
+const CATTLE_CATS = ["Cow","Bull","Heifer","Steer","Calf"];
+const MILEAGE_CATS = ["Livestock","Veterinary","Feed & Supplies","Equipment","Crop/Pasture","Auctions & Markets","Farm Business","Other"];
+const VEHICLES = ["Ranch Truck","ATV/Side-by-Side","Farm Truck","Personal Vehicle (farm use)","Other"];
+const EXPENSE_TO_MILEAGE_CAT = {
+  "Feed & Supplements":"Livestock","Fuel & Oil":"Farm Business","Labor Hired":"Farm Business",
+  "Repairs & Maintenance":"Equipment","Seed & Plants":"Crop/Pasture","Taxes":"Farm Business",
+  "Insurance":"Farm Business","Veterinary & Medicine":"Veterinary","Chemicals & Fertilizer":"Crop/Pasture",
+  "Custom Hire":"Farm Business","Depreciation":"Farm Business","Land Rent / Lease":"Farm Business",
+  "Other Expenses":"Farm Business"
+};
+
+const SCHEDULF_MAP = {"Feed & Supplements":"12","Fuel & Oil":"13","Labor Hired":"15","Repairs & Maintenance":"22","Seed & Plants":"20","Taxes":"23","Insurance":"24","Veterinary & Medicine":"29","Chemicals & Fertilizer":"11","Custom Hire":"12b","Depreciation":"14","Land Rent / Lease":"24b","Other Expenses":"32"};
+
+// Sheet name → tab name mapping
+const SHEET_TABS = {cattle:"Cattle",income:"Income",expenses:"Expenses",breeding:"Breeding",mileage:"Mileage"};
+
+// ═══════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════
+let CONFIG = null; // {apiKey, spreadsheetId}
+let DATA = {cattle:[],income:[],expenses:[],breeding:[],mileage:[]};
+let currentTab = 'dashboard';
+let currentYear = new Date().getFullYear();
+let syncTimeout = null;
+
+// ═══════════════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════════════
+function genId(p){return p+Date.now().toString(36).toUpperCase();}
+function fmt$(n){return n==null||n===""?"—":"$"+Number(n).toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:0});}
+function fmtDate(d){
+  if(!d||d==="Invalid Date") return "—";
+  try{
+    // Handle various formats Google Sheets might return
+    let date;
+    if(typeof d === 'number'){
+      // Google Sheets serial date number
+      date = new Date((d - 25569) * 86400 * 1000);
+    } else {
+      const s = String(d).trim();
+      if(!s || s==="0" || s==="—") return "—";
+      // Already YYYY-MM-DD
+      if(/^\d{4}-\d{2}-\d{2}$/.test(s)){
+        date = new Date(s+"T12:00:00");
+      } else {
+        date = new Date(s);
+      }
+    }
+    if(isNaN(date.getTime())) return "—";
+    return date.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
+  }catch{return "—";}
+}
+function addDays(s,n){if(!s)return "";try{const d=new Date(s+"T12:00:00");d.setDate(d.getDate()+n);return d.toISOString().split("T")[0];}catch{return "";}}
+function getYear(d){return d?new Date(d+"T12:00:00").getFullYear():null;}
+function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+function sum(arr,fn){return arr.reduce((s,x)=>s+(+fn(x)||0),0);}
+function sumWhere(arr,filter,fn){return sum(arr.filter(filter),fn);}
+
+function setSyncStatus(state, msg){
+  const el = document.getElementById('sync-status');
+  const mel = document.getElementById('mobile-sync');
+  if(el){ el.className = 'sync-status sync-'+state; el.textContent = msg; }
+  if(mel){ mel.className = 'sync-status sync-'+state; mel.textContent = state==='ok'?'✓':state==='busy'?'⟳':state==='err'?'✗':'⚙'; }
+}
+
+// ── Mobile nav helpers ─────────────────────────────
+function navTo(tab){
+  closeTray();
+  currentTab = tab;
+  render();
+}
+
+function toggleTray(){
+  const tray = document.getElementById('more-tray');
+  const backdrop = document.getElementById('tray-backdrop');
+  const open = tray.classList.contains('open');
+  if(open){ closeTray(); } else {
+    tray.classList.add('open');
+    backdrop.classList.add('open');
+    document.getElementById('more-btn').classList.add('active');
+  }
+}
+
+function closeTray(){
+  document.getElementById('more-tray')?.classList.remove('open');
+  document.getElementById('tray-backdrop')?.classList.remove('open');
+  document.getElementById('more-btn')?.classList.remove('active');
+}
+
+// ═══════════════════════════════════════════════════
+// LOCAL STORAGE (config only — data goes to Sheets)
+// ═══════════════════════════════════════════════════
+function loadConfig(){
+  try{
+    const c=localStorage.getItem(SHEETS_CONFIG_KEY);
+    const saved = c?JSON.parse(c):{};
+    // Baked-in defaults — used if not overridden in Setup
+    return {
+      spreadsheetId: saved.spreadsheetId || "1B4RWg9a2HyYHDO7NclIkwXQSCW9j22T4n_MeN_wFB0I",
+      appsScriptUrl: saved.appsScriptUrl || "https://script.google.com/macros/s/AKfycbwJuovvOqsvo90-ou5yluogS4GOyOPNxE9HwWtKq4bx6Xt7tH6tx-kYyy_xbsG4RHjNLQ/exec",
+      apiKey: saved.apiKey||"",
+      anthropicKey: saved.anthropicKey || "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",
+      driveClientId: saved.driveClientId || "698598700089-1fjgus3truso556eefd8a8p3q8qqdmdh.apps.googleusercontent.com"
+    };
+  }catch{
+    return {
+      spreadsheetId: "1B4RWg9a2HyYHDO7NclIkwXQSCW9j22T4n_MeN_wFB0I",
+      appsScriptUrl: "https://script.google.com/macros/s/AKfycbwJuovvOqsvo90-ou5yluogS4GOyOPNxE9HwWtKq4bx6Xt7tH6tx-kYyy_xbsG4RHjNLQ/exec",
+      apiKey:"", anthropicKey:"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", driveClientId:"698598700089-1fjgus3truso556eefd8a8p3q8qqdmdh.apps.googleusercontent.com"
+    };
+  }
+}
+function saveConfig(cfg){
+  localStorage.setItem(SHEETS_CONFIG_KEY,JSON.stringify(cfg));
+  CONFIG=cfg;
+}
+
+// ═══════════════════════════════════════════════════
+// GOOGLE SHEETS API
+// ═══════════════════════════════════════════════════
+
+async function sheetsGet(range){
+  if(!CONFIG) throw new Error("Not configured");
+  const sheetName = range.split("!")[0];
+  const url = CONFIG.appsScriptUrl + "?sheet=" + encodeURIComponent(sheetName);
+  const r = await fetch(url);
+  if(!r.ok) throw new Error("Apps Script error: "+r.status);
+  const data = await r.json();
+  return { values: data.values||[] };
+}
+
+async function sheetsWrite(range, values){
+  if(!CONFIG) throw new Error("Not configured");
+  if(!CONFIG.appsScriptUrl) throw new Error("Apps Script URL not configured");
+  const sheetName = range.split("!")[0];
+  const r = await fetch(CONFIG.appsScriptUrl, {
+    method:"POST",
+    headers:{"Content-Type":"text/plain"},
+    body: JSON.stringify({sheet: sheetName, data: values})
+  });
+  if(!r.ok) throw new Error("Write error: "+await r.text());
+  return await r.json();
+}
+
+// ═══════════════════════════════════════════════════
+// GOOGLE DRIVE OAUTH + UPLOAD
+// ═══════════════════════════════════════════════════
+function initGoogleAuth(){
+  if(!CONFIG?.driveClientId) return;
+  if(typeof google === 'undefined') return;
+  gapiTokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: CONFIG.driveClientId,
+    scope: 'https://www.googleapis.com/auth/drive.file',
+    callback: (resp) => {
+      if(resp.error) { console.error('OAuth error', resp); return; }
+      driveAccessToken = resp.access_token;
+    }
+  });
+}
+
+async function ensureDriveToken(){
+  return new Promise((resolve, reject) => {
+    if(driveAccessToken){ resolve(driveAccessToken); return; }
+    if(!gapiTokenClient){ reject(new Error("Google Drive not configured")); return; }
+    gapiTokenClient.callback = (resp) => {
+      if(resp.error){ reject(new Error(resp.error)); return; }
+      driveAccessToken = resp.access_token;
+      resolve(driveAccessToken);
+    };
+    gapiTokenClient.requestAccessToken({prompt: driveAccessToken ? '' : 'consent'});
+  });
+}
+
+async function getOrCreateDriveFolder(token){
+  // Check if folder exists
+  const searchUrl = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent("name='RanchBook Receipts' and mimeType='application/vnd.google-apps.folder' and trashed=false")}&fields=files(id,name)`;
+  const r = await fetch(searchUrl, { headers: { Authorization: `Bearer ${token}` } });
+  const data = await r.json();
+  if(data.files && data.files.length > 0) return data.files[0].id;
+  // Create folder
+  const cr = await fetch('https://www.googleapis.com/drive/v3/files', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'RanchBook Receipts', mimeType: 'application/vnd.google-apps.folder' })
+  });
+  const folder = await cr.json();
+  return folder.id;
+}
+
+async function uploadReceiptToDrive(imageBlob, filename){
+  const token = await ensureDriveToken();
+  const folderId = await getOrCreateDriveFolder(token);
+  const metadata = { name: filename, parents: [folderId] };
+  const form = new FormData();
+  form.append('metadata', new Blob([JSON.stringify(metadata)], {type:'application/json'}));
+  form.append('file', imageBlob);
+  const r = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: form
+  });
+  if(!r.ok) throw new Error("Drive upload failed: " + await r.text());
+  const file = await r.json();
+  // Make it readable by anyone with link (for easy access)
+  await fetch(`https://www.googleapis.com/drive/v3/files/${file.id}/permissions`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ role: 'reader', type: 'anyone' })
+  });
+  return { fileId: file.id, viewLink: file.webViewLink };
+}
+
+// ═══════════════════════════════════════════════════
+// CLAUDE RECEIPT SCANNING
+// ═══════════════════════════════════════════════════
+async function scanReceiptWithClaude(base64Image, mimeType){
+  if(!CONFIG?.anthropicKey) throw new Error("Anthropic API key not configured in Setup");
+  const prompt = `You are a farm expense receipt scanner. Extract information from this receipt and return ONLY a JSON object with these exact fields (no other text, no markdown):
+{
+  "vendor": "store/vendor name",
+  "date": "YYYY-MM-DD format if visible, else empty string",
+  "amount": numeric total amount as number,
+  "description": "brief description of what was purchased",
+  "category": one of exactly: "Feed & Supplements", "Fuel & Oil", "Labor Hired", "Repairs & Maintenance", "Seed & Plants", "Taxes", "Insurance", "Veterinary & Medicine", "Chemicals", "Custom Hire", "Depreciation", "Other Expenses",
+  "payment": one of exactly: "Check", "Cash", "Credit Card", "ACH/Wire", "Other",
+  "confidence": "high", "medium", or "low"
+}
+Base your category on the items purchased. For feed stores, hay, grain → "Feed & Supplements". For gas stations → "Fuel & Oil". For vet clinics, vaccines, medications → "Veterinary & Medicine". For hardware, fencing → "Repairs & Maintenance". For seed, fertilizer → "Seed & Plants". If unsure, use "Other Expenses".`;
+
+  const response = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': CONFIG.anthropicKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify({
+      model: 'claude-opus-4-5',
+      max_tokens: 512,
+      messages: [{
+        role: 'user',
+        content: [
+          { type: 'image', source: { type: 'base64', media_type: mimeType, data: base64Image } },
+          { type: 'text', text: prompt }
+        ]
+      }]
+    })
+  });
+
+  if(!response.ok){
+    const err = await response.text();
+    throw new Error("Claude API error: " + err);
+  }
+  const data = await response.json();
+  const text = data.content[0].text.trim();
+  // Strip any accidental markdown fences
+  const clean = text.replace(/```json|```/g, '').trim();
+  return JSON.parse(clean);
+}
+
+// Main receipt handler — scans then optionally uploads
+let pendingReceiptBlob = null;
+let pendingReceiptBase64 = null;
+let pendingReceiptMime = null;
+
+async function handleReceiptFile(file){
+  if(!file) return;
+  pendingReceiptBlob = file;
+  pendingReceiptMime = file.type || 'image/jpeg';
+
+  // Show preview + scanning state in modal
+  const reader = new FileReader();
+  reader.onload = async (e) => {
+    const dataUrl = e.target.result;
+    pendingReceiptBase64 = dataUrl.split(',')[1];
+
+    // Update modal to show scanning state
+    const scanArea = document.getElementById('receipt-scan-area');
+    if(scanArea){
+      scanArea.innerHTML = `
+        <img src="${dataUrl}" class="receipt-preview" alt="Receipt">
+        <div class="scanning-overlay" style="display:flex">
+          <div class="scan-pulse"></div>
+          <span style="font-size:14px;color:var(--green-bright)">Reading receipt...</span>
+          <span style="font-size:12px;color:var(--text-dim)">Claude is extracting the details</span>
+        </div>`;
+    }
+
+    try {
+      const result = await scanReceiptWithClaude(pendingReceiptBase64, pendingReceiptMime);
+      // Fill form fields
+      if(result.vendor)      { const el=document.getElementById('f-vendor'); if(el) el.value=result.vendor; }
+      if(result.date)        { const el=document.getElementById('f-date');   if(el) el.value=result.date; }
+      if(result.amount)      { const el=document.getElementById('f-amt');    if(el) el.value=result.amount; }
+      if(result.description) { const el=document.getElementById('f-desc');   if(el) el.value=result.description; }
+      if(result.payment)     { const el=document.getElementById('f-pay');    if(el) el.value=result.payment; }
+      if(result.category){
+        const el=document.getElementById('f-cat');
+        if(el){ el.value=result.category; }
+        // Update Sched F line
+        const lineEl=document.getElementById('f-line');
+        if(lineEl && SCHEDULF_MAP[result.category]) lineEl.value='Line '+SCHEDULF_MAP[result.category];
+      }
+
+      const confidence = result.confidence || 'medium';
+      const confColor = confidence==='high'?'var(--green-bright)':confidence==='medium'?'var(--amber-light)':'var(--red-light)';
+      if(scanArea){
+        scanArea.innerHTML = `
+          <img src="${dataUrl}" class="receipt-preview" alt="Receipt">
+          <div style="margin-top:10px;display:flex;align-items:center;gap:8px;justify-content:center">
+            <span style="font-size:13px;color:var(--green-bright)">✓ Receipt scanned</span>
+            <span style="font-size:11px;color:${confColor};background:var(--bg);padding:2px 8px;border-radius:10px;border:1px solid ${confColor}">
+              ${confidence} confidence
+            </span>
+          </div>
+          <p style="font-size:12px;color:var(--text-dim);margin-top:6px;text-align:center">Review the fields below and correct anything before saving.</p>`;
+      }
+    } catch(err) {
+      if(scanArea){
+        scanArea.innerHTML = `
+          <img src="${dataUrl}" class="receipt-preview" alt="Receipt">
+          <div style="margin-top:10px;padding:10px;background:#3d1a1a;border-radius:8px;font-size:13px;color:var(--red-light)">
+            ✗ Scan failed: ${esc(err.message)}<br>
+            <span style="color:var(--text-dim)">You can still fill in the fields manually and the image will be saved.</span>
+          </div>`;
+      }
+    }
+  };
+  reader.readAsDataURL(file);
+}
+
+function rowsToObjects(rows){
+  if(!rows||rows.length<2) return [];
+  const headers = rows[0];
+  return rows.slice(1).filter(r=>r.some(c=>c!=="")).map(r=>{
+    const obj={};
+    headers.forEach((h,i)=>{ obj[h]=r[i]||""; });
+    return obj;
+  });
+}
+
+// Convert objects to rows (header + data)
+function objectsToRows(headers, objects){
+  return [headers, ...objects.map(o=>headers.map(h=>o[h]===undefined?"":String(o[h]||"")))];
+}
+
+// Sheet headers for each tab
+const HEADERS = {
+  cattle: ["id","tag","name","category","breed","dob","acquired","purchasePrice","estValue","dam","sire","weight","status","notes","saleDate","soldAs","salePrice","saleBuyer","saleNotes"],
+  income: ["id","date","description","category","buyer","head","weight","pricePerUnit","gross","schedFLine","year","notes"],
+  expenses: ["id","date","vendor","category","schedFLine","description","amount","payment","receipt","receiptUrl","receiptDriveId","year","notes","tripMiles","tripVehicle","tripFrom","tripTo","tripMileageCat"],
+  breeding: ["id","year","cowTag","bullTag","breedingDate","calvingDate","calfTag","calfSex","birthWeight","outcome","notes"],
+  mileage: ["id","date","vehicle","purpose","from","to","miles","category","notes"]
+};
+
+// ═══════════════════════════════════════════════════
+// DATA LOAD / SAVE
+// ═══════════════════════════════════════════════════
+async function loadAllData(){
+  if(!CONFIG){
+    setSyncStatus("off","⚙ Not configured");
+    DATA = getSeedData();
+    return;
+  }
+  setSyncStatus("busy","⟳ Loading...");
+  try{
+    const keys = Object.keys(SHEET_TABS);
+    for(const key of keys){
+      const tab = SHEET_TABS[key];
+      try{
+        const res = await sheetsGet(`${tab}!A:Z`);
+        DATA[key] = rowsToObjects(res.values||[]).map(fixTypes(key));
+      } catch(e){
+        console.warn("Could not load sheet",tab,e);
+        DATA[key] = DATA[key]||[];
+      }
+    }
+    setSyncStatus("ok","✓ Synced");
+  } catch(e){
+    setSyncStatus("err","✗ Error: check setup");
+    console.error(e);
+  }
+}
+
+function normalizeDate(d){
+  if(!d||d==="0"||d==="—") return "";
+  if(typeof d === 'number'){
+    // Google Sheets serial number
+    const date = new Date((d - 25569) * 86400 * 1000);
+    return date.toISOString().split("T")[0];
+  }
+  const s = String(d).trim();
+  if(!s) return "";
+  if(/^\d{4}-\d{2}-\d{2}$/.test(s)) return s; // already correct
+  try{
+    const date = new Date(s);
+    if(isNaN(date.getTime())) return "";
+    return date.toISOString().split("T")[0];
+  }catch{ return ""; }
+}
+
+function fixTypes(key){
+  return obj => {
+    if(key==="cattle"){
+      obj.purchasePrice=+obj.purchasePrice||0;
+      obj.estValue=+obj.estValue||0;
+      obj.weight=+obj.weight||"";
+      obj.dob=normalizeDate(obj.dob);
+      obj.acquired=normalizeDate(obj.acquired);
+    }
+    if(key==="income"){
+      obj.head=obj.head===""?"":+obj.head;
+      obj.weight=obj.weight===""?"":+obj.weight;
+      obj.pricePerUnit=+obj.pricePerUnit||"";
+      obj.gross=+obj.gross||0;
+      obj.year=+obj.year||getYear(obj.date);
+      obj.date=normalizeDate(obj.date);
+    }
+    if(key==="expenses"){
+      obj.amount=+obj.amount||0;
+      obj.year=+obj.year||getYear(obj.date);
+      obj.date=normalizeDate(obj.date);
+    }
+    if(key==="breeding"){
+      obj.year=+obj.year||0;
+      obj.birthWeight=obj.birthWeight===""?"":+obj.birthWeight;
+      obj.breedingDate=normalizeDate(obj.breedingDate);
+      obj.calvingDate=normalizeDate(obj.calvingDate);
+    }
+    if(key==="mileage"){
+      obj.miles=+obj.miles||0;
+      obj.date=normalizeDate(obj.date);
+    }
+    return obj;
+  };
+}
+
+async function saveSheet(key){
+  if(!CONFIG||!CONFIG.appsScriptUrl){ return; } // silently skip if not configured
+  clearTimeout(syncTimeout);
+  setSyncStatus("busy","⟳ Saving...");
+  syncTimeout = setTimeout(async()=>{
+    try{
+      const tab = SHEET_TABS[key];
+      const headers = HEADERS[key];
+      const rows = objectsToRows(headers, DATA[key]);
+      await sheetsWrite(`${tab}!A1`, rows);
+      setSyncStatus("ok","✓ Saved");
+    } catch(e){
+      setSyncStatus("err","✗ Save failed");
+      console.error(e);
+    }
+  }, 800);
+}
+
+function getSeedData(){
+  return {
+    cattle:[
+      {id:"C001",tag:"001",name:"Bessie",category:"Cow",breed:"Angus",dob:"2020-03-15",acquired:"2020-03-15",purchasePrice:1200,dam:"",sire:"B001",weight:1150,status:"Active",notes:"Good producer"},
+      {id:"C002",tag:"002",name:"Duke",category:"Bull",breed:"Angus",dob:"2019-05-10",acquired:"2021-06-01",purchasePrice:3500,dam:"",sire:"",weight:1800,status:"Active",notes:"Breeding bull"},
+      {id:"C003",tag:"003",name:"Daisy",category:"Heifer",breed:"Hereford",dob:"2023-01-20",acquired:"2023-01-20",purchasePrice:0,dam:"001",sire:"002",weight:750,status:"Active",notes:""},
+      {id:"C004",tag:"004",name:"Tex",category:"Steer",breed:"Angus",dob:"2023-02-14",acquired:"2023-02-14",purchasePrice:0,dam:"001",sire:"002",weight:780,status:"Sold",notes:"Sold 2024"},
+    ],
+    income:[
+      {id:"I001",date:"2024-03-10",description:"Tex - Steer sale",category:"Livestock",buyer:"County Auction",head:1,weight:780,pricePerUnit:1.85,gross:1443,schedFLine:"1a",year:2024,notes:""},
+      {id:"I002",date:"2024-06-15",description:"Hay sale",category:"Crop",buyer:"Neighbor",head:"",weight:4000,pricePerUnit:0.12,gross:480,schedFLine:"4",year:2024,notes:""},
+    ],
+    expenses:[
+      {id:"E001",date:"2024-01-05",vendor:"AgriSupply Co",category:"Feed & Supplements",schedFLine:"Line 12",description:"Hay & corn",amount:1250,payment:"Check",receipt:"1001",year:2024,notes:""},
+      {id:"E002",date:"2024-01-15",vendor:"Western Vet",category:"Veterinary & Medicine",schedFLine:"Line 29",description:"Annual vaccines",amount:380,payment:"Check",receipt:"1002",year:2024,notes:""},
+      {id:"E003",date:"2024-02-10",vendor:"Fuel Plus",category:"Fuel & Oil",schedFLine:"Line 13",description:"Diesel",amount:520,payment:"Credit Card",receipt:"1003",year:2024,notes:""},
+      {id:"E004",date:"2024-03-01",vendor:"Ranch Supply",category:"Repairs & Maintenance",schedFLine:"Line 22",description:"Fence repair",amount:450,payment:"Check",receipt:"1005",year:2024,notes:""},
+    ],
+    breeding:[
+      {id:"BR001",year:2023,cowTag:"001",bullTag:"002",breedingDate:"2023-04-01",calvingDate:"2024-01-09",calfTag:"003",calfSex:"F",birthWeight:68,outcome:"Live",notes:"Healthy heifer"},
+      {id:"BR002",year:2024,cowTag:"001",bullTag:"002",breedingDate:"2024-05-15",calvingDate:"",calfTag:"",calfSex:"",birthWeight:"",outcome:"",notes:"Awaiting"},
+    ],
+    mileage:[
+      {id:"M001",date:"2024-01-08",vehicle:"Ranch Truck",purpose:"Livestock purchase",from:"Home Ranch",to:"County Fairgrounds",miles:42,category:"Livestock",notes:""},
+      {id:"M002",date:"2024-01-15",vehicle:"Ranch Truck",purpose:"Vet supplies",from:"Home Ranch",to:"Western Vet",miles:28,category:"Veterinary",notes:""},
+    ]
+  };
+}
+
+// ═══════════════════════════════════════════════════
+// CONFIRM DELETE MODAL (iOS-safe, no browser confirm())
+// ═══════════════════════════════════════════════════
+function confirmDelete(message, onConfirm){
+  openModal("⚠️ Confirm Delete", `
+    <p style="color:var(--text-muted);font-size:15px;line-height:1.6;margin-bottom:24px">${esc(message)}</p>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" style="flex:1" onclick="closeModal()">Cancel</button>
+      <button class="btn" style="flex:1;background:var(--red);color:#fff;padding:9px 20px;border-radius:7px;font-weight:600" id="confirm-delete-btn">Delete</button>
+    </div>`);
+  document.getElementById('confirm-delete-btn').onclick = () => { closeModal(); onConfirm(); };
+}
+function openModal(title, html){
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-body').innerHTML = html;
+  document.getElementById('modal').style.display = 'flex';
+}
+function closeModal(){
+  document.getElementById('modal').style.display = 'none';
+}
+document.getElementById('modal').addEventListener('click', e=>{
+  if(e.target===document.getElementById('modal')) closeModal();
+});
+
+// ═══════════════════════════════════════════════════
+// SORT STATE
+// ═══════════════════════════════════════════════════
+const SORT = { herd:{col:null,dir:1}, income:{col:null,dir:1}, expenses:{col:null,dir:1}, mileage:{col:null,dir:1}, breeding:{col:null,dir:1} };
+
+function sortBy(tab, col){
+  if(SORT[tab].col===col){ SORT[tab].dir *= -1; }
+  else { SORT[tab].col=col; SORT[tab].dir=1; }
+  // Re-render the current tab
+  switch(tab){
+    case 'herd':     reRenderHerd(); break;
+    case 'income':   render(); break;
+    case 'expenses': render(); break;
+    case 'mileage':  reRenderMileage(); break;
+    case 'breeding': reRenderBreeding(); break;
+  }
+}
+
+function applySortHerd(items){
+  const {col,dir} = SORT.herd;
+  if(!col) return items;
+  return [...items].sort((a,b)=>{
+    let av=a[col]||"", bv=b[col]||"";
+    if(col==='purchasePrice'||col==='weight') { av=+av||0; bv=+bv||0; return (av-bv)*dir; }
+    return String(av).localeCompare(String(bv))*dir;
+  });
+}
+
+function applySortIncome(items){
+  const {col,dir} = SORT.income;
+  if(!col) return items;
+  return [...items].sort((a,b)=>{
+    let av=a[col]||"", bv=b[col]||"";
+    if(col==='gross'||col==='head') { av=+av||0; bv=+bv||0; return (av-bv)*dir; }
+    return String(av).localeCompare(String(bv))*dir;
+  });
+}
+
+function applySortExpenses(items){
+  const {col,dir} = SORT.expenses;
+  if(!col) return items;
+  return [...items].sort((a,b)=>{
+    let av=a[col]||"", bv=b[col]||"";
+    if(col==='amount') { av=+av||0; bv=+bv||0; return (av-bv)*dir; }
+    return String(av).localeCompare(String(bv))*dir;
+  });
+}
+
+function applySortMileage(items){
+  const {col,dir} = SORT.mileage;
+  if(!col) return items;
+  return [...items].sort((a,b)=>{
+    let av=a[col]||"", bv=b[col]||"";
+    if(col==='miles') { av=+av||0; bv=+bv||0; return (av-bv)*dir; }
+    return String(av).localeCompare(String(bv))*dir;
+  });
+}
+
+function applySortBreeding(items){
+  const {col,dir} = SORT.breeding;
+  if(!col) return items;
+  return [...items].sort((a,b)=>{
+    let av=a[col]||"", bv=b[col]||"";
+    if(col==='birthWeight'||col==='year') { av=+av||0; bv=+bv||0; return (av-bv)*dir; }
+    return String(av).localeCompare(String(bv))*dir;
+  });
+}
+
+function thSort(tab, col, label){
+  const {col:sc, dir:sd} = SORT[tab];
+  const cls = sc===col ? (sd===1?'sort-asc':'sort-desc') : '';
+  return `<th class="sortable ${cls}" onclick="sortBy('${tab}','${col}')">${label}</th>`;
+}
+function render(){
+  const content = document.getElementById('content');
+  // Sync desktop nav
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active', b.dataset.tab===currentTab));
+  // Sync mobile bottom nav
+  document.querySelectorAll('.bnav-btn[data-tab]').forEach(b=>b.classList.toggle('active', b.dataset.tab===currentTab));
+  // Sync tray buttons
+  document.querySelectorAll('.tray-btn[data-tab]').forEach(b=>b.classList.toggle('active', b.dataset.tab===currentTab));
+  // Show "More" button as active if current tab is in the tray
+  const trayTabs = ['breeding','mileage','schedF','setup'];
+  const moreBtn = document.getElementById('more-btn');
+  if(moreBtn) moreBtn.classList.toggle('active', trayTabs.includes(currentTab) && !document.getElementById('more-tray')?.classList.contains('open'));
+  switch(currentTab){
+    case 'dashboard': content.innerHTML = renderDashboard(); break;
+    case 'herd':      content.innerHTML = renderHerd(); break;
+    case 'breeding':  content.innerHTML = renderBreeding(); break;
+    case 'income':    content.innerHTML = renderIncome(); break;
+    case 'expenses':  content.innerHTML = renderExpenses(); break;
+    case 'mileage':   content.innerHTML = renderMileage(); break;
+    case 'schedF':    content.innerHTML = renderScheduleF(); break;
+    case 'setup':     content.innerHTML = renderSetup(); break;
+  }
+  attachHandlers();
+}
+
+// ═══════════════════════════════════════════════════
+// DASHBOARD
+// ═══════════════════════════════════════════════════
+function renderDashboard(){
+  const active = DATA.cattle.filter(c=>c.status==="Active");
+  const cats = Object.fromEntries(CATTLE_CATS.map(c=>[c, active.filter(x=>x.category===c).length]));
+  const yInc = sumWhere(DATA.income, i=>getYear(i.date)===currentYear, i=>i.gross);
+  const yExp = sumWhere(DATA.expenses, e=>getYear(e.date)===currentYear, e=>e.amount);
+  const yMiles = sumWhere(DATA.mileage, m=>getYear(m.date)===currentYear, m=>m.miles);
+  const mileDeduct = yMiles * (IRS_RATES[currentYear]||0.67);
+  const net = yInc - yExp - mileDeduct;
+  const liveCalves = DATA.breeding.filter(b=>b.year===currentYear&&b.outcome==="Live").length;
+
+  const upcoming = DATA.breeding
+    .filter(b=>{ const d=addDays(b.breedingDate,283); return d && d>=new Date().toISOString().split("T")[0] && !b.calvingDate; })
+    .sort((a,b)=>addDays(a.breedingDate,283).localeCompare(addDays(b.breedingDate,283)))
+    .slice(0,6);
+
+  // Monthly chart data
+  const months=["J","F","M","A","M","J","J","A","S","O","N","D"];
+  const inc=Array(12).fill(0), exp=Array(12).fill(0);
+  DATA.income.filter(i=>getYear(i.date)===currentYear).forEach(i=>{ const m=new Date(i.date+"T12:00:00").getMonth(); inc[m]+=(+i.gross||0); });
+  DATA.expenses.filter(e=>getYear(e.date)===currentYear).forEach(e=>{ const m=new Date(e.date+"T12:00:00").getMonth(); exp[m]+=(+e.amount||0); });
+  const maxVal = Math.max(...inc,...exp,1);
+  const bars = months.map((m,i)=>`
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px">
+      <div style="width:100%;display:flex;gap:1px;align-items:flex-end;height:70px">
+        <div style="flex:1;background:#6db87e;border-radius:3px 3px 0 0;height:${Math.round(inc[i]/maxVal*100)}%;min-height:${inc[i]?2:0}px" title="Income: ${fmt$(inc[i])}"></div>
+        <div style="flex:1;background:#c9902a;border-radius:3px 3px 0 0;height:${Math.round(exp[i]/maxVal*100)}%;min-height:${exp[i]?2:0}px" title="Expenses: ${fmt$(exp[i])}"></div>
+      </div>
+      <span style="font-size:9px;color:var(--text-dim)">${m}</span>
+    </div>`).join('');
+
+  const upcomingRows = upcoming.length===0
+    ? `<p style="color:var(--text-dim);font-size:14px">No pending calvings tracked.</p>`
+    : upcoming.map(b=>{ const exp=addDays(b.breedingDate,283); const days=Math.ceil((new Date(exp)-new Date())/86400000);
+        return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)">
+          <span>Cow #${esc(b.cowTag)}</span><span style="color:var(--text-muted);font-size:13px">${fmtDate(exp)}</span>
+          <span style="font-size:12px;font-weight:700;color:${days<30?"var(--amber-light)":"var(--text-dim)"}">${days}d away</span></div>`;}).join('');
+
+  const catBars = CATTLE_CATS.map(cat=>`
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
+      <span style="width:64px;font-size:13px;color:var(--text-muted)">${cat}</span>
+      <div class="bar-track" style="flex:1"><div class="bar-fill" style="width:${active.length?Math.round((cats[cat]||0)/active.length*100):0}%"></div></div>
+      <span class="mono" style="font-size:13px;width:20px;text-align:right">${cats[cat]||0}</span>
+    </div>`).join('');
+
+  return `
+    <div style="margin-bottom:28px">
+      <h1 class="serif" style="font-size:32px;font-weight:900;color:var(--green-bright)">Ranch Dashboard</h1>
+      <p style="color:var(--text-muted);margin-top:4px">Overview for tax year ${currentYear}</p>
+    </div>
+    <div class="grid-auto" style="margin-bottom:24px">
+      <div class="stat-card"><div class="stat-icon">🐄</div><div class="stat-value" style="color:var(--green-bright)">${active.length}</div><div class="stat-label">Active Animals</div><div class="stat-sub">${cats.Cow||0} cows · ${cats.Bull||0} bulls</div></div>
+      <div class="stat-card"><div class="stat-icon">💰</div><div class="stat-value" style="color:var(--amber-light)">${fmt$(yInc)}</div><div class="stat-label">${currentYear} Gross Income</div></div>
+      <div class="stat-card"><div class="stat-icon">📋</div><div class="stat-value" style="color:var(--text-muted)">${fmt$(yExp+mileDeduct)}</div><div class="stat-label">${currentYear} Total Expenses</div><div class="stat-sub">incl. ${yMiles.toLocaleString()} mi mileage</div></div>
+      <div class="stat-card"><div class="stat-icon">${net>=0?"📈":"📉"}</div><div class="stat-value" style="color:${net>=0?"var(--green-bright)":"var(--red-light)"}">${fmt$(net)}</div><div class="stat-label">${currentYear} Net Profit</div></div>
+      <div class="stat-card"><div class="stat-icon">🌱</div><div class="stat-value" style="color:var(--amber-light)">${liveCalves}</div><div class="stat-label">${currentYear} Live Calves</div></div>
+    </div>
+    <div class="grid-2" style="margin-bottom:20px">
+      <div class="card"><h3 class="serif" style="font-size:17px;font-weight:700;color:var(--green-bright);margin-bottom:16px">🐄 Herd Breakdown</h3>${catBars}</div>
+      <div class="card"><h3 class="serif" style="font-size:17px;font-weight:700;color:var(--amber-light);margin-bottom:16px">📅 Upcoming Calvings</h3>${upcomingRows}</div>
+    </div>
+    <div class="card">
+      <h3 class="serif" style="font-size:17px;font-weight:700;color:var(--green-bright);margin-bottom:16px">💰 ${currentYear} Income vs Expenses by Month</h3>
+      <div style="display:flex;gap:6px;align-items:flex-end;height:90px">${bars}
+        <div style="margin-left:8px;display:flex;flex-direction:column;gap:6px;padding-bottom:16px">
+          <div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text-muted)"><div style="width:10px;height:10px;background:#6db87e;border-radius:2px"></div>Income</div>
+          <div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text-muted)"><div style="width:10px;height:10px;background:#c9902a;border-radius:2px"></div>Expenses</div>
+        </div>
+      </div>
+    </div>`;
+}
+
+// ═══════════════════════════════════════════════════
+// HERD
+// ═══════════════════════════════════════════════════
+function renderHerd(filter={status:"Active",category:"All",search:""}){
+  let items = DATA.cattle;
+  if(filter.status!=="All") items=items.filter(c=>c.status===filter.status);
+  if(filter.category!=="All") items=items.filter(c=>c.category===filter.category);
+  if(filter.search) items=items.filter(c=>`${c.tag} ${c.name} ${c.breed}`.toLowerCase().includes(filter.search.toLowerCase()));
+
+  // Valuation summary
+  const activeAnimals = DATA.cattle.filter(c=>c.status==="Active");
+  const totalValue = sum(activeAnimals, a=>+a.estValue||0);
+  const totalCost = sum(activeAnimals, a=>+a.purchasePrice||0);
+  const totalGain = totalValue - totalCost;
+  const catValuation = CATTLE_CATS.map(cat=>{
+    const catAnimals = activeAnimals.filter(a=>a.category===cat);
+    const val = sum(catAnimals, a=>+a.estValue||0);
+    const cost = sum(catAnimals, a=>+a.purchasePrice||0);
+    const gain = val - cost;
+    return {cat, count:catAnimals.length, val, cost, gain};
+  }).filter(x=>x.count>0);
+
+  items = applySortHerd(items);
+  const rows = items.map(a=>{
+    const estVal = +a.estValue||0;
+    const cost = +a.purchasePrice||0;
+    const gain = estVal - cost;
+    const gainColor = gain>=0?"var(--green-bright)":"var(--red-light)";
+    return `
+    <tr>
+      <td class="mono" style="font-weight:700;color:var(--green-bright)">${esc(a.tag)||"—"}</td>
+      <td style="font-weight:600">${esc(a.name)||"—"}</td>
+      <td><span class="tag pill-${(a.category||"").toLowerCase()}">${esc(a.category)}</span></td>
+      <td>${esc(a.breed)||"—"}</td>
+      <td style="color:var(--text-muted)">${fmtDate(a.dob)}</td>
+      <td class="mono">${a.purchasePrice?fmt$(a.purchasePrice):"—"}</td>
+      <td class="mono" style="color:var(--amber-light)">${estVal?fmt$(estVal):"—"}</td>
+      <td class="mono" style="color:${gainColor}">${estVal?(gain>=0?"+":"")+fmt$(gain):"—"}</td>
+      <td class="mono">${a.weight?a.weight+" lbs":"—"}</td>
+      <td><span class="tag pill-${(a.status||"").toLowerCase()}">${esc(a.status)}</span></td>
+      <td style="white-space:nowrap">
+        ${a.status==="Active"?`<button class="btn-ghost" style="color:var(--amber-light)" data-action="sell-cattle" data-id="${esc(a.id)}">💲 Sell</button>`:""}
+        <button class="btn-ghost" data-action="edit-cattle" data-id="${esc(a.id)}">Edit</button>
+        <button class="btn-danger" data-action="del-cattle" data-id="${esc(a.id)}" data-label="${esc(a.name||a.tag||"this animal")}">✕</button>
+      </td>
+    </tr>`}).join('') || `<tr><td colspan="11" style="text-align:center;color:var(--text-dim);padding:40px">No animals match your filters.</td></tr>`;
+
+  return `
+    <div class="section-title"><h2>🐄 Herd Management</h2><button class="btn btn-primary" onclick="addCattle()">+ Add Animal</button></div>
+
+    ${totalValue>0?`
+    <div style="margin-bottom:20px">
+      <div class="grid-auto" style="margin-bottom:12px">
+        <div class="stat-card">
+          <div class="stat-icon">💰</div>
+          <div class="stat-value" style="color:var(--amber-light)">${fmt$(totalValue)}</div>
+          <div class="stat-label">Total Herd Value</div>
+          <div class="stat-sub">${activeAnimals.length} active animals</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon">${totalGain>=0?"📈":"📉"}</div>
+          <div class="stat-value" style="color:${totalGain>=0?"var(--green-bright)":"var(--red-light)"}">${totalGain>=0?"+":""}${fmt$(totalGain)}</div>
+          <div class="stat-label">Unrealized Gain / Loss</div>
+          <div class="stat-sub">Cost basis: ${fmt$(totalCost)}</div>
+        </div>
+        ${catValuation.map(({cat,count,val,cost,gain})=>val>0?`
+        <div class="stat-card">
+          <div style="font-size:11px;font-weight:700;color:var(--text-dim);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">${cat} (${count})</div>
+          <div class="serif" style="font-size:20px;font-weight:700;color:var(--amber-light)">${fmt$(val)}</div>
+          <div style="font-size:12px;color:${gain>=0?"var(--green-bright)":"var(--red-light)"};margin-top:2px">${gain>=0?"+":""}${fmt$(gain)} gain</div>
+        </div>`:"").join('')}
+      </div>
+    </div>`:""}
+
+    <div class="card card-sm filter-bar" style="margin-bottom:16px">
+      <input id="herd-search" placeholder="Search tag, name, breed..." value="${esc(filter.search)}" oninput="reRenderHerd()" style="max-width:240px">
+      <select id="herd-status" onchange="reRenderHerd()">
+        ${["All","Active","Sold","Deceased"].map(s=>`<option${filter.status===s?" selected":""}>${s}</option>`).join('')}
+      </select>
+      <select id="herd-cat" onchange="reRenderHerd()">
+        ${["All",...CATTLE_CATS].map(c=>`<option${filter.category===c?" selected":""}>${c}</option>`).join('')}
+      </select>
+      <div class="spacer"></div>
+      <span style="font-size:13px;color:var(--text-muted)">${items.length} animals</span>
+    </div>
+    <div class="card" style="overflow:auto;padding:0">
+      <table><thead><tr>
+        ${thSort('herd','tag','Tag')}
+        ${thSort('herd','name','Name')}
+        ${thSort('herd','category','Category')}
+        ${thSort('herd','breed','Breed')}
+        ${thSort('herd','dob','DOB')}
+        ${thSort('herd','purchasePrice','Cost Basis')}
+        ${thSort('herd','estValue','Est. Value')}
+        ${thSort('herd','estValue','Gain/Loss')}
+        ${thSort('herd','weight','Weight')}
+        ${thSort('herd','status','Status')}
+        <th></th>
+      </tr></thead>
+      <tbody>${rows}</tbody></table>
+    </div>`;
+}
+
+function reRenderHerd(){
+  const f={
+    status: document.getElementById('herd-status')?.value||"Active",
+    category: document.getElementById('herd-cat')?.value||"All",
+    search: document.getElementById('herd-search')?.value||""
+  };
+  document.getElementById('content').innerHTML = renderHerd(f);
+  attachHandlers();
+}
+
+function cattleForm(a={}){
+  const isSold = a.status==="Sold";
+  return `<div class="form-grid">
+    <div class="field"><label>Tag #</label><input id="f-tag" value="${esc(a.tag||"")}"></div>
+    <div class="field"><label>Name / ID</label><input id="f-name" value="${esc(a.name||"")}"></div>
+    <div class="field"><label>Category</label><select id="f-cat">${CATTLE_CATS.map(c=>`<option${a.category===c?" selected":""}>${c}</option>`).join('')}</select></div>
+    <div class="field"><label>Breed</label><input id="f-breed" value="${esc(a.breed||"")}"></div>
+    <div class="field"><label>Date of Birth</label><input type="date" id="f-dob" value="${esc(a.dob||"")}"></div>
+    <div class="field"><label>Date Acquired</label><input type="date" id="f-acq" value="${esc(a.acquired||"")}"></div>
+    <div class="field"><label>Purchase Price ($)</label><input type="number" id="f-price" value="${esc(a.purchasePrice||"")}"></div>
+    <div class="field"><label>Estimated Current Value ($)</label><input type="number" id="f-estvalue" value="${esc(a.estValue||"")}"></div>
+    <div class="field"><label>Weight (lbs)</label><input type="number" id="f-weight" value="${esc(a.weight||"")}"></div>
+    <div class="field"><label>Dam (Mother Tag)</label><input id="f-dam" value="${esc(a.dam||"")}"></div>
+    <div class="field"><label>Sire (Father Tag)</label><input id="f-sire" value="${esc(a.sire||"")}"></div>
+    <div class="field"><label>Status</label><select id="f-status" onchange="toggleSaleFields(this.value)">${["Active","Sold","Deceased"].map(s=>`<option${a.status===s?" selected":""}>${s}</option>`).join('')}</select></div>
+    <div class="field"><label>Notes</label><input id="f-notes" value="${esc(a.notes||"")}"></div>
+  </div>
+  <div id="sale-fields" style="display:${isSold?'block':'none'};margin-top:16px;padding:16px;background:var(--bg);border:1px solid var(--amber);border-radius:10px">
+    <div style="font-size:13px;font-weight:700;color:var(--amber-light);margin-bottom:12px">💲 Sale Details</div>
+    <div class="form-grid">
+      <div class="field"><label>Sale Date</label><input type="date" id="f-sale-date" value="${esc(a.saleDate||"")}"></div>
+      <div class="field"><label>Sold As</label><select id="f-sold-as">${["Live","By the Head","By the Pound","Shares"].map(s=>`<option${a.soldAs===s?" selected":""}>${s}</option>`).join('')}</select></div>
+      <div class="field"><label>Sale Price ($)</label><input type="number" step="0.01" id="f-sale-price" value="${esc(a.salePrice||"")}"></div>
+      <div class="field"><label>Buyer</label><input id="f-sale-buyer" value="${esc(a.saleBuyer||"")}"></div>
+      <div class="field span-2"><label>Sale Notes</label><input id="f-sale-notes" value="${esc(a.saleNotes||"")}"></div>
+    </div>
+    ${feesSection()}
+  </div>`;
+}
+
+function toggleSaleFields(status){
+  const el = document.getElementById('sale-fields');
+  if(el) el.style.display = status==='Sold' ? 'block' : 'none';
+}
+
+function getCattleFormData(){
+  const status = document.getElementById('f-status').value;
+  const isSold = status==='Sold';
+  return {
+    tag:document.getElementById('f-tag').value, name:document.getElementById('f-name').value,
+    category:document.getElementById('f-cat').value, breed:document.getElementById('f-breed').value,
+    dob:document.getElementById('f-dob').value, acquired:document.getElementById('f-acq').value,
+    purchasePrice:+document.getElementById('f-price').value||0,
+    estValue:+document.getElementById('f-estvalue').value||0,
+    weight:+document.getElementById('f-weight').value||"",
+    dam:document.getElementById('f-dam').value, sire:document.getElementById('f-sire').value,
+    status, notes:document.getElementById('f-notes').value,
+    saleDate: isSold ? document.getElementById('f-sale-date')?.value||"" : "",
+    soldAs: isSold ? document.getElementById('f-sold-as')?.value||"" : "",
+    salePrice: isSold ? +document.getElementById('f-sale-price')?.value||0 : 0,
+    saleBuyer: isSold ? document.getElementById('f-sale-buyer')?.value||"" : "",
+    saleNotes: isSold ? document.getElementById('f-sale-notes')?.value||"" : "",
+  };
+}
+
+// Shared fees section HTML
+function feesSection(){
+  return `
+  <div style="margin-top:16px;padding:16px;background:var(--bg);border:1px solid var(--border);border-radius:10px">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+      <input type="checkbox" id="f-has-fees" style="width:18px;height:18px;cursor:pointer">
+      <label for="f-has-fees" style="font-size:14px;font-weight:600;color:var(--amber-light);cursor:pointer;text-transform:none;letter-spacing:0">💸 Deduct auction / sale fees</label>
+    </div>
+    <div id="fees-section" style="display:none;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="field"><label>Fee Type</label>
+        <select id="f-fee-type" onchange="calcFees()">
+          <option value="pct">Percentage of gross (%)</option>
+          <option value="flat">Flat rate per head ($)</option>
+          <option value="fixed">Fixed total amount ($)</option>
+        </select>
+      </div>
+      <div class="field"><label>Fee Amount</label><input type="number" step="0.01" id="f-fee-amt" placeholder="e.g. 5 or 12.50" oninput="calcFees()"></div>
+      <div class="field"><label>Total Fees ($)</label><input type="number" step="0.01" id="f-fee-total" placeholder="Auto-calculated" oninput="calcFees()"></div>
+      <div class="field"><label>Net Proceeds ($)</label><input type="number" step="0.01" id="f-net-proceeds" placeholder="Gross minus fees" readonly style="color:var(--green-bright);font-weight:700"></div>
+    </div>
+  </div>`;
+}
+
+function calcFees(){
+  const gross = +document.getElementById('f-sale-price')?.value || +document.getElementById('f-gross')?.value || 0;
+  const head = +document.getElementById('f-head-count')?.dataset?.head || [...document.querySelectorAll('.sale-animal-check:checked')].length || 1;
+  const feeType = document.getElementById('f-fee-type')?.value;
+  const feeAmt = +document.getElementById('f-fee-amt')?.value || 0;
+  let total = 0;
+  if(feeType==='pct')   total = gross * (feeAmt/100);
+  if(feeType==='flat')  total = feeAmt * head;
+  if(feeType==='fixed') total = feeAmt;
+  const feeTotal = document.getElementById('f-fee-total');
+  const netEl = document.getElementById('f-net-proceeds');
+  if(feeTotal && feeType!=='fixed') feeTotal.value = total.toFixed(2);
+  if(feeType==='fixed') total = +feeTotal?.value||0;
+  if(netEl) netEl.value = Math.max(0, gross - total).toFixed(2);
+}
+
+function getFeeData(gross, head){
+  const hasFees = document.getElementById('f-has-fees')?.checked;
+  if(!hasFees) return { feeType:"", feeAmt:0, feeTotal:0, netProceeds:gross };
+  const feeType = document.getElementById('f-fee-type')?.value||"";
+  const feeAmt = +document.getElementById('f-fee-amt')?.value||0;
+  const feeTotal = +document.getElementById('f-fee-total')?.value||0;
+  const netProceeds = +document.getElementById('f-net-proceeds')?.value||gross;
+  return { feeType, feeAmt, feeTotal, netProceeds };
+}
+
+// Wire up fees toggle
+document.addEventListener('change', e=>{
+  if(e.target.id==='f-has-fees'){
+    const s=document.getElementById('fees-section');
+    if(s) s.style.display=e.target.checked?'grid':'none';
+  }
+});
+
+// Single animal sale form (Sell button path)
+function saleForm(a={}){
+  return `
+    <div style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:16px;display:flex;align-items:center;gap:12px">
+      <span style="font-size:24px">🐄</span>
+      <div>
+        <div style="font-weight:700;color:var(--green-bright)">${a.tag?"#"+esc(a.tag)+" ":""}${esc(a.name||"")}</div>
+        <div style="font-size:12px;color:var(--text-muted)">${esc(a.category)} · ${esc(a.breed||"")} · ${a.weight?a.weight+" lbs":"weight unknown"}</div>
+      </div>
+      <span id="f-head-count" data-head="1" style="display:none"></span>
+    </div>
+    <div class="form-grid">
+      <div class="field"><label>Sale Date</label><input type="date" id="f-sale-date" value="${esc(a.saleDate||new Date().toISOString().split('T')[0])}"></div>
+      <div class="field"><label>Sold As</label><select id="f-sold-as">${["Live","By the Head","By the Pound","Shares"].map(s=>`<option${a.soldAs===s?" selected":""}>${s}</option>`).join('')}</select></div>
+      <div class="field"><label>Sale Price ($)</label><input type="number" step="0.01" id="f-sale-price" value="${esc(a.salePrice||"")}" oninput="calcFees()"></div>
+      <div class="field"><label>Buyer</label><input id="f-sale-buyer" value="${esc(a.saleBuyer||"")}"></div>
+      <div class="field span-2"><label>Notes</label><input id="f-sale-notes" value="${esc(a.saleNotes||"")}"></div>
+    </div>
+    ${feesSection()}`;
+}
+
+function sellCattle(id){
+  const a = DATA.cattle.find(c=>c.id===id);
+  openModal(`💲 Record Sale — #${a.tag} ${a.name||""}`, saleForm(a)+`
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" style="background:var(--amber)" onclick="saveSingleSale('${id}')">Record Sale</button>
+    </div>`);
+}
+
+function saveSingleSale(id){
+  const a = DATA.cattle.find(c=>c.id===id);
+  const saleDate = document.getElementById('f-sale-date').value;
+  const soldAs = document.getElementById('f-sold-as').value;
+  const salePrice = +document.getElementById('f-sale-price').value||0;
+  const saleBuyer = document.getElementById('f-sale-buyer').value;
+  const saleNotes = document.getElementById('f-sale-notes').value;
+  const fees = getFeeData(salePrice, 1);
+  DATA.cattle = DATA.cattle.map(c=>c.id===id?{...c,status:"Sold",saleDate,soldAs,salePrice,saleBuyer,saleNotes}:c);
+  createSaleIncomeEntry([a], saleDate, soldAs, salePrice, saleBuyer, saleNotes);
+  if(fees.feeTotal>0) createFeeExpenseEntry(saleDate, saleBuyer, fees.feeTotal, 1, fees.feeType);
+  saveSheet('cattle');
+  closeModal();
+  render();
+}
+
+// Group sale form (Income tab path)
+function groupSaleForm(){
+  const active = DATA.cattle.filter(c=>c.status==="Active");
+  const byCategory = CATTLE_CATS.map(cat=>({cat, animals:active.filter(a=>a.category===cat)})).filter(g=>g.animals.length>0);
+  const animalList = byCategory.map(g=>`
+    <div style="margin-bottom:12px">
+      <div style="font-size:11px;font-weight:700;color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">${g.cat}</div>
+      ${g.animals.map(a=>`
+        <label style="display:flex;align-items:center;gap:10px;padding:8px;background:var(--bg);border-radius:7px;margin-bottom:4px;cursor:pointer">
+          <input type="checkbox" class="sale-animal-check" value="${esc(a.id)}" style="width:16px;height:16px">
+          ${a.tag?`<span style="font-weight:600;color:var(--green-bright)">#${esc(a.tag)}</span>`:""}
+          <span>${esc(a.name||"Unnamed")}</span>
+          <span style="color:var(--text-muted);font-size:12px">${a.weight?a.weight+" lbs":""}</span>
+        </label>`).join('')}
+    </div>`).join('');
+
+  return `
+    <div style="margin-bottom:16px">
+      <div style="font-size:13px;font-weight:700;color:var(--green-bright);margin-bottom:8px">Select Animals to Sell</div>
+      <div style="max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;padding:10px">
+        ${animalList||`<p style="color:var(--text-dim);font-size:13px">No active animals in herd.</p>`}
+      </div>
+      <div style="margin-top:6px;font-size:12px;color:var(--text-dim)" id="selected-count">0 animals selected</div>
+    </div>
+    <div class="form-grid">
+      <div class="field"><label>Sale Date</label><input type="date" id="f-sale-date" value="${new Date().toISOString().split('T')[0]}"></div>
+      <div class="field"><label>Sold As</label><select id="f-sold-as">${["Live","By the Head","By the Pound","Shares"].map(s=>`<option>${s}</option>`).join('')}</select></div>
+      <div class="field"><label>Total Weight (lbs)</label><input type="number" id="f-total-weight" placeholder="Entire load"></div>
+      <div class="field"><label>Price Per Lb ($)</label><input type="number" step="0.001" id="f-price-per-lb" placeholder="e.g. 1.85" oninput="calcGroupGross()"></div>
+      <div class="field"><label>Gross Amount ($)</label><input type="number" id="f-gross" placeholder="Auto-calculated or enter manually" oninput="calcFees()"></div>
+      <div class="field"><label>Buyer</label><input id="f-sale-buyer" placeholder="e.g. County Auction"></div>
+      <div class="field span-2"><label>Notes</label><input id="f-sale-notes"></div>
+    </div>
+    ${feesSection()}`;
+}
+
+function calcGroupGross(){
+  const w = +document.getElementById('f-total-weight')?.value||0;
+  const p = +document.getElementById('f-price-per-lb')?.value||0;
+  if(w&&p){ const g=document.getElementById('f-gross'); if(g&&!g._manual) g.value=(w*p).toFixed(2); }
+}
+
+function saveGroupSale(){
+  const checked = [...document.querySelectorAll('.sale-animal-check:checked')].map(cb=>cb.value);
+  if(checked.length===0){ alert("Please select at least one animal."); return; }
+  const animals = checked.map(id=>DATA.cattle.find(c=>c.id===id)).filter(Boolean);
+  const saleDate = document.getElementById('f-sale-date').value;
+  const soldAs = document.getElementById('f-sold-as').value;
+  const gross = +document.getElementById('f-gross').value||0;
+  const saleBuyer = document.getElementById('f-sale-buyer').value;
+  const saleNotes = document.getElementById('f-sale-notes').value;
+  const fees = getFeeData(gross, animals.length);
+  DATA.cattle = DATA.cattle.map(c=>checked.includes(c.id)?{...c,status:"Sold",saleDate,soldAs,salePrice:gross,saleBuyer,saleNotes}:c);
+  createSaleIncomeEntry(animals, saleDate, soldAs, gross, saleBuyer, saleNotes);
+  if(fees.feeTotal>0) createFeeExpenseEntry(saleDate, saleBuyer, fees.feeTotal, animals.length, fees.feeType);
+  saveSheet('cattle');
+  closeModal();
+  render();
+}
+
+function createSaleIncomeEntry(animals, date, soldAs, gross, buyer, notes){
+  const tags = animals.map(a=>`#${a.tag}${a.name?" "+a.name:""}`).join(", ");
+  const entry = {
+    id: genId("I"),
+    date, category:"Livestock",
+    description: animals.length===1
+      ? `Sale: ${tags} (${animals[0].category})`
+      : `Sale: ${animals.length} head — ${tags}`,
+    buyer, head:animals.length,
+    weight:"", pricePerUnit:"",
+    gross, schedFLine:"1a",
+    year: getYear(date)||currentYear,
+    notes: `Sold as: ${soldAs}${notes?". "+notes:""}`
+  };
+  DATA.income.push(entry);
+  saveSheet('income');
+}
+
+function createFeeExpenseEntry(date, vendor, feeTotal, head, feeType){
+  const feeDesc = feeType==='pct' ? `Auction/sale fees (% of gross)` :
+                  feeType==='flat' ? `Auction/sale fees ($${(feeTotal/head).toFixed(2)}/head × ${head} head)` :
+                  `Auction/sale fees (fixed)`;
+  DATA.expenses.push({
+    id: genId("E"), date, vendor: vendor||"Auction",
+    category:"Other Expenses", schedFLine:"Line 32",
+    description: feeDesc, amount: feeTotal,
+    payment:"Check", receipt:"", receiptUrl:"", receiptDriveId:"",
+    year: getYear(date)||currentYear, notes:"Auto-created from sale record"
+  });
+  saveSheet('expenses');
+}
+document.addEventListener('change', e=>{
+  if(e.target.classList.contains('sale-animal-check')){
+    const count = document.querySelectorAll('.sale-animal-check:checked').length;
+    const el = document.getElementById('selected-count');
+    if(el) el.textContent = `${count} animal${count!==1?'s':''} selected`;
+  }
+});
+
+function addCattle(){
+  openModal("Add Animal", cattleForm()+`<div class="modal-footer">
+    <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+    <button class="btn btn-primary" onclick="saveCattle(null)">Add Animal</button>
+  </div>`);
+}
+function editCattle(id){
+  const a = DATA.cattle.find(c=>c.id===id);
+  openModal("Edit Animal", cattleForm(a)+`<div class="modal-footer">
+    <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+    <button class="btn btn-primary" onclick="saveCattle('${id}')">Save Changes</button>
+  </div>`);
+}
+function saveCattle(id){
+  const d = getCattleFormData();
+  if(id){
+    const old = DATA.cattle.find(c=>c.id===id);
+    DATA.cattle = DATA.cattle.map(c=>c.id===id?{...c,...d}:c);
+    // If status just changed to Sold and has sale details, create income entry
+    if(d.status==="Sold" && old.status!=="Sold" && d.saleDate && d.salePrice){
+      const a = DATA.cattle.find(c=>c.id===id);
+      createSaleIncomeEntry([a], d.saleDate, d.soldAs, d.salePrice, d.saleBuyer, d.saleNotes);
+    }
+  } else {
+    DATA.cattle.push({...d, id:genId("C")});
+  }
+  saveSheet('cattle'); closeModal(); render();
+}
+function deleteCattle(id){
+  const a=DATA.cattle.find(c=>c.id===id);
+  confirmDelete(`Remove ${a?.name||"this animal"} (Tag #${a?.tag||id}) from your herd?`, ()=>{
+    DATA.cattle=DATA.cattle.filter(c=>c.id!==id); saveSheet('cattle'); render();
+  });
+}
+
+// ═══════════════════════════════════════════════════
+// BREEDING
+// ═══════════════════════════════════════════════════
+function renderBreeding(filterYear="All"){
+  const years=[...new Set(DATA.breeding.map(b=>b.year).filter(Boolean))].sort((a,b)=>b-a);
+  let rawItems=filterYear==="All"?DATA.breeding:DATA.breeding.filter(b=>b.year===+filterYear);
+  const items = applySortBreeding(rawItems.length&&SORT.breeding.col ? rawItems : [...rawItems].sort((a,b)=>String(b.breedingDate).localeCompare(String(a.breedingDate))));
+
+  const rows=items.map(b=>{
+    const exp=addDays(b.breedingDate,283);
+    const overdue=!b.calvingDate&&exp&&exp<new Date().toISOString().split("T")[0];
+    const cowAnimal = DATA.cattle.find(c=>(c.tag&&c.tag===b.cowTag)||c.id===b.cowTag);
+    const bullAnimal = DATA.cattle.find(c=>(c.tag&&c.tag===b.bullTag)||c.id===b.bullTag);
+    const cowLabel = cowAnimal ? (cowAnimal.tag ? `#${cowAnimal.tag}${cowAnimal.name?" — "+cowAnimal.name:""}` : cowAnimal.name||"Unnamed") : (b.cowTag||"<span style='color:var(--text-dim);font-style:italic'>Not linked — edit to fix</span>");
+    const bullLabel = bullAnimal ? (bullAnimal.tag ? `#${bullAnimal.tag}${bullAnimal.name?" — "+bullAnimal.name:""}` : bullAnimal.name||"Unnamed") : (b.bullTag||"—");
+    return `<tr>
+      <td class="mono">${b.year}</td>
+      <td style="font-weight:700;color:var(--green-bright)">${cowLabel}</td>
+      <td style="color:var(--text-muted)">${bullLabel}</td>
+      <td style="color:var(--text-muted)">${fmtDate(b.breedingDate)}</td>
+      <td style="color:${overdue?"var(--amber-light)":"var(--text-muted)"}">${fmtDate(exp)}${overdue?" ⚠️":""}</td>
+      <td>${b.calvingDate?fmtDate(b.calvingDate):`<span style="color:var(--text-dim)">Pending</span>`}</td>
+      <td class="mono">${b.calfTag||"—"}</td>
+      <td>${b.calfSex||"—"}</td>
+      <td>${b.birthWeight?b.birthWeight+" lbs":"—"}</td>
+      <td>${b.outcome?`<span class="tag pill-${b.outcome==="Live"?"active":b.outcome==="Stillborn"?"sold":"deceased"}">${esc(b.outcome)}</span>`:"—"}</td>
+      <td style="white-space:nowrap">
+        <button class="btn-ghost" data-action="edit-breeding" data-id="${b.id}">Edit</button>
+        <button class="btn-danger" data-action="del-breeding" data-id="${b.id}" data-label="Cow #${esc(b.cowTag)}">✕</button>
+      </td></tr>`;}).join('')||`<tr><td colspan="11" style="text-align:center;color:var(--text-dim);padding:40px">No breeding records found.</td></tr>`;
+
+  return `
+    <div class="section-title"><h2>🌱 Breeding & Calving Log</h2><button class="btn btn-primary" onclick="addBreeding()">+ Log Breeding</button></div>
+    <div class="filter-bar">
+      <select id="breed-year" onchange="reRenderBreeding()">
+        <option value="All"${filterYear==="All"?" selected":""}>All Years</option>
+        ${years.map(y=>`<option${filterYear===y?" selected":""}>${y}</option>`).join('')}
+      </select>
+      <span style="color:var(--text-muted);font-size:13px">${items.length} records</span>
+    </div>
+    <div class="card" style="overflow:auto;padding:0">
+      <table><thead><tr>
+        ${thSort('breeding','year','Year')}
+        ${thSort('breeding','cowTag','Cow')}
+        ${thSort('breeding','bullTag','Bull')}
+        ${thSort('breeding','breedingDate','Breeding Date')}
+        <th>Expected Calving</th>
+        ${thSort('breeding','calvingDate','Actual Calving')}
+        ${thSort('breeding','calfTag','Calf Tag')}
+        ${thSort('breeding','calfSex','Sex')}
+        ${thSort('breeding','birthWeight','Birth Wt')}
+        ${thSort('breeding','outcome','Outcome')}
+        <th></th>
+      </tr></thead>
+      <tbody>${rows}</tbody></table>
+    </div>`;
+}
+
+function reRenderBreeding(){
+  const y=document.getElementById('breed-year')?.value||"All";
+  document.getElementById('content').innerHTML=renderBreeding(y==="All"?"All":+y);
+  attachHandlers();
+}
+
+function breedingForm(b={}){
+  const cows=DATA.cattle.filter(c=>["Cow","Heifer"].includes(c.category)&&c.status==="Active");
+  const bulls=DATA.cattle.filter(c=>c.category==="Bull"&&c.status==="Active");
+  return `<div class="form-grid">
+    <div class="field"><label>Year</label><input type="number" id="f-year" value="${esc(b.year||new Date().getFullYear())}"></div>
+    <div class="field"><label>Breeding Date</label><input type="date" id="f-bdate" value="${esc(b.breedingDate||"")}"></div>
+    <div class="field"><label>Cow Tag</label><select id="f-cow">
+      <option value="">Select cow or heifer...</option>
+      ${cows.map(c=>`<option value="${esc(c.tag||c.id)}"${b.cowTag===c.tag?" selected":""}>${c.tag?"#"+esc(c.tag)+(c.name?" — "+esc(c.name):""):esc(c.name||"Unnamed")} (${esc(c.category)})</option>`).join('')}
+      ${cows.length===0?`<option disabled>No active cows or heifers in herd</option>`:""}
+    </select></div>
+    <div class="field"><label>Bull Tag</label><select id="f-bull">
+      <option value="">Select bull...</option>
+      ${bulls.map(c=>`<option value="${esc(c.tag||c.id)}"${b.bullTag===c.tag?" selected":""}>${c.tag?"#"+esc(c.tag)+(c.name?" — "+esc(c.name):""):esc(c.name||"Unnamed Bull")}</option>`).join('')}
+      ${bulls.length===0?`<option disabled>No active bulls in herd — add one in Herd tab</option>`:""}
+    </select></div>
+    <div class="field"><label>Actual Calving Date</label><input type="date" id="f-cdate" value="${esc(b.calvingDate||"")}"></div>
+    <div class="field"><label>Calf Tag #</label><input id="f-ctag" value="${esc(b.calfTag||"")}"></div>
+    <div class="field"><label>Calf Sex</label><select id="f-csex"><option value="">—</option><option value="M"${b.calfSex==="M"?" selected":""}>M (Bull calf)</option><option value="F"${b.calfSex==="F"?" selected":""}>F (Heifer calf)</option></select></div>
+    <div class="field"><label>Birth Weight (lbs)</label><input type="number" id="f-bwt" value="${esc(b.birthWeight||"")}"></div>
+    <div class="field"><label>Outcome</label><select id="f-out"><option value="">—</option>${["Live","Stillborn","Abort"].map(o=>`<option${b.outcome===o?" selected":""}>${o}</option>`).join('')}</select></div>
+    <div class="field"><label>Notes</label><input id="f-notes" value="${esc(b.notes||"")}"></div>
+  </div>`;
+}
+
+function getBreedingFormData(){
+  return {
+    year:+document.getElementById('f-year').value,cowTag:document.getElementById('f-cow').value,
+    bullTag:document.getElementById('f-bull').value,breedingDate:document.getElementById('f-bdate').value,
+    calvingDate:document.getElementById('f-cdate').value,calfTag:document.getElementById('f-ctag').value,
+    calfSex:document.getElementById('f-csex').value,birthWeight:document.getElementById('f-bwt').value,
+    outcome:document.getElementById('f-out').value,notes:document.getElementById('f-notes').value
+  };
+}
+
+function addBreeding(){ openModal("Log Breeding", breedingForm()+`<div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveBreeding(null)">Add Record</button></div>`); }
+function editBreeding(id){ const b=DATA.breeding.find(x=>x.id===id); openModal("Edit Breeding Record", breedingForm(b)+`<div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveBreeding('${id}')">Save Changes</button></div>`); }
+function saveBreeding(id){
+  const d = getBreedingFormData();
+  if(id){
+    const old = DATA.breeding.find(b=>b.id===id);
+    DATA.breeding = DATA.breeding.map(b=>b.id===id?{...b,...d}:b);
+    // If calf tag was just added/changed and outcome is Live, sync to herd
+    if(d.outcome==="Live" && d.calfTag && d.calfTag !== old?.calfTag){
+      addCalfToHerd(d);
+    }
+  } else {
+    DATA.breeding.push({...d, id:genId("BR")});
+    // Auto-add calf to herd if live birth with a tag
+    if(d.outcome==="Live" && d.calfTag){
+      addCalfToHerd(d);
+    }
+  }
+  saveSheet('breeding');
+  closeModal();
+  render();
+}
+
+function addCalfToHerd(b){
+  // Don't duplicate if tag already exists
+  if(DATA.cattle.find(c=>c.tag===b.calfTag)) return;
+  // Find dam info for breed
+  const dam = DATA.cattle.find(c=>c.tag===b.cowTag);
+  const category = b.calfSex==="F" ? "Heifer" : "Calf";
+  const calf = {
+    id: genId("C"),
+    tag: b.calfTag,
+    name: "",
+    category: category,
+    breed: dam?.breed||"",
+    dob: b.calvingDate||"",
+    acquired: b.calvingDate||"",
+    purchasePrice: 0,
+    dam: b.cowTag||"",
+    sire: b.bullTag||"",
+    weight: b.birthWeight||"",
+    status: "Active",
+    notes: `Born ${b.calvingDate||""}. Added automatically from breeding log.`
+  };
+  DATA.cattle.push(calf);
+  saveSheet('cattle');
+}
+function deleteBreeding(id){ const b=DATA.breeding.find(x=>x.id===id); confirmDelete(`Delete breeding record for Cow #${b?.cowTag||id}?`, ()=>{ DATA.breeding=DATA.breeding.filter(b=>b.id!==id);saveSheet('breeding');render(); }); }
+
+// ═══════════════════════════════════════════════════
+// INCOME
+// ═══════════════════════════════════════════════════
+function renderIncome(){
+  const items=[...DATA.income].filter(i=>getYear(i.date)===currentYear);
+  const sorted = applySortIncome(items.length&&SORT.income.col ? items : [...items].sort((a,b)=>b.date.localeCompare(a.date)));
+  const total=sum(items,i=>i.gross);
+  const catCards=INCOME_CATS.map(cat=>{ const t=sumWhere(items,i=>i.category===cat,i=>i.gross); return t>0?`<div class="stat-card" style="padding:14px"><div style="font-size:11px;color:var(--text-muted);font-weight:700;text-transform:uppercase;letter-spacing:.05em">${cat}</div><div class="serif" style="font-size:20px;font-weight:700;color:var(--green-bright)">${fmt$(t)}</div></div>`:""; }).join('');
+  const rows=sorted.map(i=>`<tr>
+    <td style="color:var(--text-muted)">${fmtDate(i.date)}</td>
+    <td style="font-weight:600">${esc(i.description)}</td>
+    <td><span class="tag pill-active">${esc(i.category)}</span></td>
+    <td>${esc(i.buyer)||"—"}</td>
+    <td class="mono">${i.head||"—"}</td>
+    <td class="mono">${i.weight?i.weight+" lbs":"—"}</td>
+    <td class="mono">${i.pricePerUnit?"$"+i.pricePerUnit:"—"}</td>
+    <td class="mono" style="font-weight:700;color:var(--amber-light)">${fmt$(i.gross)}</td>
+    <td style="color:var(--text-muted);font-size:12px">Line ${esc(i.schedFLine)}</td>
+    <td style="white-space:nowrap"><button class="btn-ghost" data-action="edit-income" data-id="${i.id}">Edit</button><button class="btn-danger" data-action="del-income" data-id="${i.id}" data-label="${esc(i.description)}">✕</button></td>
+  </tr>`).join('')||`<tr><td colspan="10" style="text-align:center;color:var(--text-dim);padding:40px">No income recorded for ${currentYear}.</td></tr>`;
+
+  return `
+    <div class="section-title"><h2>💰 Income — ${currentYear}</h2>
+      <div style="display:flex;gap:10px">
+        <button class="btn btn-secondary" style="color:var(--amber-light);border-color:var(--amber)" onclick="openGroupSale()">🐄 Record Sale</button>
+        <button class="btn btn-primary" onclick="addIncome()">+ Add Other Income</button>
+      </div>
+    </div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:20px">
+      <div class="stat-card" style="padding:14px"><div style="font-size:11px;color:var(--text-muted);font-weight:700;text-transform:uppercase;letter-spacing:.05em">Total Gross Income</div><div class="serif" style="font-size:28px;font-weight:700;color:var(--amber-light)">${fmt$(total)}</div></div>
+      ${catCards}
+    </div>
+    <div class="card" style="overflow:auto;padding:0">
+      <table><thead><tr>
+        ${thSort('income','date','Date')}
+        ${thSort('income','description','Description')}
+        ${thSort('income','category','Category')}
+        ${thSort('income','buyer','Buyer')}
+        ${thSort('income','head','Head')}
+        ${thSort('income','weight','Weight')}
+        ${thSort('income','pricePerUnit','Price/Unit')}
+        ${thSort('income','gross','Gross')}
+        <th>Sched F</th><th></th>
+      </tr></thead>
+      <tbody>${rows}</tbody></table>
+    </div>`;
+}
+
+function incomeForm(i={}){
+  return `<div class="form-grid">
+    <div class="field span-2"><label>Date</label><input type="date" id="f-date" value="${esc(i.date||"")}"></div>
+    <div class="field span-2"><label>Description</label><input id="f-desc" value="${esc(i.description||"")}" placeholder="e.g. Tex - Steer sale"></div>
+    <div class="field"><label>Category</label><select id="f-cat">${INCOME_CATS.map(c=>`<option${i.category===c?" selected":""}>${c}</option>`).join('')}</select></div>
+    <div class="field"><label>Buyer / Source</label><input id="f-buyer" value="${esc(i.buyer||"")}"></div>
+    <div class="field"><label># Head Sold</label><input type="number" id="f-head" value="${esc(i.head||"")}"></div>
+    <div class="field"><label>Weight (lbs total)</label><input type="number" id="f-weight" value="${esc(i.weight||"")}"></div>
+    <div class="field"><label>Price Per Lb / Unit ($)</label><input type="number" step="0.001" id="f-price" value="${esc(i.pricePerUnit||"")}"></div>
+    <div class="field"><label>Gross Amount ($)</label><input type="number" id="f-gross" value="${esc(i.gross||"")}" placeholder="Auto-calc or enter manually"></div>
+    <div class="field"><label>Schedule F Line</label><input id="f-line" value="${esc(i.schedFLine||"1a")}"></div>
+    <div class="field"><label>Notes</label><input id="f-notes" value="${esc(i.notes||"")}"></div>
+  </div>`;
+}
+
+function getIncomeFormData(){
+  const head=document.getElementById('f-head').value, weight=document.getElementById('f-weight').value, price=document.getElementById('f-price').value;
+  let gross=document.getElementById('f-gross').value;
+  if(!gross) gross = head&&weight&&price?+head*+weight*+price : weight&&price?+weight*+price : price?+price : "";
+  return { date:document.getElementById('f-date').value, description:document.getElementById('f-desc').value, category:document.getElementById('f-cat').value, buyer:document.getElementById('f-buyer').value, head:head===""?"":+head, weight:weight===""?"":+weight, pricePerUnit:price===""?"":+price, gross:+gross||0, schedFLine:document.getElementById('f-line').value, notes:document.getElementById('f-notes').value };
+}
+
+function openGroupSale(){
+  openModal("🐄 Record Cattle Sale", groupSaleForm()+`
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" style="background:var(--amber)" onclick="saveGroupSale()">Record Sale & Create Income Entry</button>
+    </div>`);
+}
+function editIncome(id){ const i=DATA.income.find(x=>x.id===id); openModal("Edit Income",incomeForm(i)+`<div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveIncome('${id}')">Save Changes</button></div>`); }
+function saveIncome(id){ const d={...getIncomeFormData(),year:getYear(document.getElementById('f-date').value)||currentYear}; if(id){DATA.income=DATA.income.map(i=>i.id===id?{...i,...d}:i);}else{DATA.income.push({...d,id:genId("I")});} saveSheet('income');closeModal();render(); }
+function deleteIncome(id){ const i=DATA.income.find(x=>x.id===id); confirmDelete(`Delete income record "${i?.description||id}"?`, ()=>{ DATA.income=DATA.income.filter(i=>i.id!==id);saveSheet('income');render(); }); }
+
+// ═══════════════════════════════════════════════════
+// EXPENSES
+// ═══════════════════════════════════════════════════
+function renderExpenses(){
+  const allItems=[...DATA.expenses].filter(e=>getYear(e.date)===currentYear);
+  const items = applySortExpenses(allItems.length&&SORT.expenses.col ? allItems : [...allItems].sort((a,b)=>b.date.localeCompare(a.date)));
+  const total=sum(allItems,e=>e.amount);
+  const withReceipts=allItems.filter(e=>e.receiptUrl).length;
+  const rows=items.map(e=>`<tr>
+    <td style="color:var(--text-muted)">${fmtDate(e.date)}</td>
+    <td style="font-weight:600">${esc(e.vendor)}</td>
+    <td style="font-size:13px;color:var(--green-bright)">${esc(e.category)}</td>
+    <td style="font-size:12px;color:var(--text-muted)">${esc(e.schedFLine)}</td>
+    <td>${esc(e.description)||"—"}</td>
+    <td class="mono" style="font-weight:700;color:var(--amber)">${fmt$(e.amount)}</td>
+    <td style="color:var(--text-muted)">${esc(e.payment)||"—"}</td>
+    <td>${e.receiptUrl
+      ? `<a href="${esc(e.receiptUrl)}" target="_blank" class="receipt-badge">📎 View</a>`
+      : `<span style="color:var(--text-dim);font-size:12px">${esc(e.receipt)||"—"}</span>`}
+    </td>
+    <td style="white-space:nowrap"><button class="btn-ghost" data-action="edit-expense" data-id="${e.id}">Edit</button><button class="btn-danger" data-action="del-expense" data-id="${e.id}" data-label="${esc(e.vendor)}">✕</button></td>
+  </tr>`).join('')||`<tr><td colspan="9" style="text-align:center;color:var(--text-dim);padding:40px">No expenses for ${currentYear}.</td></tr>`;
+
+  return `
+    <div class="section-title"><h2>📋 Expenses — ${currentYear}</h2>
+      <div style="display:flex;gap:10px">
+        <button class="btn btn-secondary" onclick="addExpenseWithReceipt()" title="Upload a receipt photo and auto-fill">📷 Scan Receipt</button>
+        <button class="btn btn-primary" onclick="addExpense()">+ Add Manually</button>
+      </div>
+    </div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px">
+      <div class="stat-card" style="padding:14px"><div style="font-size:11px;color:var(--text-muted);font-weight:700;text-transform:uppercase">Total Expenses</div><div class="serif" style="font-size:28px;font-weight:700;color:var(--amber)">${fmt$(total)}</div></div>
+      <div class="stat-card" style="padding:14px"><div style="font-size:11px;color:var(--text-muted);font-weight:700;text-transform:uppercase">Receipts Saved</div><div class="serif" style="font-size:28px;font-weight:700;color:var(--green-bright)">${withReceipts}</div><div style="font-size:11px;color:var(--text-dim)">of ${items.length} expenses</div></div>
+    </div>
+    <div class="card" style="overflow:auto;padding:0">
+      <table><thead><tr>
+        ${thSort('expenses','date','Date')}
+        ${thSort('expenses','vendor','Vendor')}
+        ${thSort('expenses','category','Category')}
+        ${thSort('expenses','schedFLine','Sched F')}
+        ${thSort('expenses','description','Description')}
+        ${thSort('expenses','amount','Amount')}
+        ${thSort('expenses','payment','Payment')}
+        <th>Receipt</th><th></th>
+      </tr></thead>
+      <tbody>${rows}</tbody></table>
+    </div>`;
+}
+
+function expenseForm(e={}, showReceiptUpload=false){
+  const receiptSection = showReceiptUpload ? `
+    <div class="field span-2">
+      <label>Receipt Photo</label>
+      <div id="receipt-scan-area">
+        <div class="receipt-drop" id="receipt-drop" onclick="document.getElementById('receipt-file-input').click()" ondragover="event.preventDefault();this.classList.add('dragover')" ondragleave="this.classList.remove('dragover')" ondrop="event.preventDefault();this.classList.remove('dragover');handleReceiptFile(event.dataTransfer.files[0])">
+          <input type="file" id="receipt-file-input" accept="image/*,application/pdf" onchange="handleReceiptFile(this.files[0])">
+          <div style="font-size:32px;margin-bottom:8px">📷</div>
+          <div style="font-size:14px;font-weight:600;color:var(--green-bright)">Drop receipt photo here or click to browse</div>
+          <div style="font-size:12px;color:var(--text-dim);margin-top:4px">Supports JPG, PNG, PDF · AI will auto-fill the form</div>
+        </div>
+      </div>
+    </div>` : (e.receiptUrl ? `
+    <div class="field span-2">
+      <label>Saved Receipt</label>
+      <a href="${esc(e.receiptUrl)}" target="_blank" class="receipt-badge" style="font-size:13px;padding:6px 12px">📎 View saved receipt in Google Drive</a>
+    </div>` : '');
+
+  const defaultMileageCat = EXPENSE_TO_MILEAGE_CAT[e.category]||"Farm Business";
+
+  return `${receiptSection}<div class="form-grid">
+    <div class="field"><label>Date</label><input type="date" id="f-date" value="${esc(e.date||"")}"></div>
+    <div class="field"><label>Vendor / Payee</label><input id="f-vendor" value="${esc(e.vendor||"")}"></div>
+    <div class="field span-2"><label>Category</label><select id="f-cat" onchange="updateMileageCategory()">
+      ${EXPENSE_CATS.map(c=>`<option${e.category===c?" selected":""}>${c}</option>`).join('')}
+    </select></div>
+    <div class="field span-2"><label>Description</label><input id="f-desc" value="${esc(e.description||"")}"></div>
+    <div class="field"><label>Amount ($)</label><input type="number" id="f-amt" value="${esc(e.amount||"")}"></div>
+    <div class="field"><label>Payment Method</label><select id="f-pay">${["Check","Cash","Credit Card","ACH/Wire","Other"].map(p=>`<option${e.payment===p?" selected":""}>${p}</option>`).join('')}</select></div>
+    <div class="field"><label>Receipt # (optional)</label><input id="f-receipt" value="${esc(e.receipt||"")}"></div>
+    <div class="field span-2"><label>Notes</label><input id="f-notes" value="${esc(e.notes||"")}"></div>
+  </div>
+  <div style="margin-top:16px;padding:16px;background:var(--bg);border:1px solid var(--border);border-radius:10px">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+      <input type="checkbox" id="f-add-mileage" style="width:18px;height:18px;cursor:pointer" ${e.tripMiles?'checked':''}>
+      <label for="f-add-mileage" style="font-size:14px;font-weight:600;color:var(--green-bright);cursor:pointer;text-transform:none;letter-spacing:0">🚗 Log a trip for this expense</label>
+    </div>
+    <div id="mileage-section" style="display:${e.tripMiles?'grid':'none'};grid-template-columns:1fr 1fr;gap:12px">
+      <div class="field"><label>Miles Driven</label><input type="number" id="f-trip-miles" value="${esc(e.tripMiles||"")}" placeholder="Round trip"></div>
+      <div class="field"><label>Vehicle</label><select id="f-trip-veh">${VEHICLES.map(v=>`<option${(e.tripVehicle||"Personal Vehicle (farm use)")===v?" selected":""}>${v}</option>`).join('')}</select></div>
+      <div class="field"><label>From</label><input id="f-trip-from" value="${esc(e.tripFrom||"")}" placeholder="e.g. Home Ranch"></div>
+      <div class="field"><label>To</label><input id="f-trip-to" value="${esc(e.tripTo||"")}" placeholder="e.g. Co-op"></div>
+      <div class="field span-2"><label>Mileage Category</label><select id="f-trip-cat">${MILEAGE_CATS.map(c=>`<option${(e.tripMileageCat||defaultMileageCat)===c?" selected":""}>${c}</option>`).join('')}</select></div>
+    </div>
+  </div>`;
+}
+
+function updateMileageCategory(){
+  const cat = document.getElementById('f-cat')?.value;
+  const mileCat = document.getElementById('f-trip-cat');
+  if(mileCat && cat) mileCat.value = EXPENSE_TO_MILEAGE_CAT[cat]||"Farm Business";
+}
+
+// Toggle mileage section visibility
+document.addEventListener('change', e=>{
+  if(e.target.id === 'f-add-mileage'){
+    const section = document.getElementById('mileage-section');
+    if(section) section.style.display = e.target.checked ? 'grid' : 'none';
+  }
+});
+
+function getExpenseFormData(){
+  const cat=document.getElementById('f-cat').value;
+  const addMileage = document.getElementById('f-add-mileage')?.checked;
+  return {
+    date:document.getElementById('f-date').value,
+    vendor:document.getElementById('f-vendor').value,
+    category:cat,
+    schedFLine:SCHEDULF_MAP[cat]?"Line "+SCHEDULF_MAP[cat]:"Line 32",
+    description:document.getElementById('f-desc').value,
+    amount:+document.getElementById('f-amt').value||0,
+    payment:document.getElementById('f-pay').value,
+    receipt:document.getElementById('f-receipt').value,
+    notes:document.getElementById('f-notes').value,
+    tripMiles: addMileage ? (+document.getElementById('f-trip-miles')?.value||0) : 0,
+    tripVehicle: addMileage ? (document.getElementById('f-trip-veh')?.value||"") : "",
+    tripFrom: addMileage ? (document.getElementById('f-trip-from')?.value||"") : "",
+    tripTo: addMileage ? (document.getElementById('f-trip-to')?.value||"") : "",
+    tripMileageCat: addMileage ? (document.getElementById('f-trip-cat')?.value||"Farm Business") : "",
+  };
+}
+
+function addExpense(){
+  pendingReceiptBlob=null; pendingReceiptBase64=null; pendingReceiptMime=null;
+  openModal("Add Expense", expenseForm({}, false)+`<div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveExpense(null)">Add Expense</button></div>`);
+}
+
+function addExpenseWithReceipt(){
+  pendingReceiptBlob=null; pendingReceiptBase64=null; pendingReceiptMime=null;
+  openModal("📷 Scan Receipt & Add Expense", expenseForm({}, true)+`
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="save-receipt-btn" onclick="saveExpenseWithReceipt(null)">Save Expense & Upload Receipt</button>
+    </div>`);
+}
+
+function editExpense(id){
+  const e=DATA.expenses.find(x=>x.id===id);
+  pendingReceiptBlob=null; pendingReceiptBase64=null; pendingReceiptMime=null;
+  openModal("Edit Expense", expenseForm(e, false)+`<div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveExpense('${id}')">Save Changes</button></div>`);
+}
+
+function saveExpense(id){
+  const d={...getExpenseFormData(),year:getYear(document.getElementById('f-date').value)||currentYear};
+  if(id){DATA.expenses=DATA.expenses.map(e=>e.id===id?{...e,...d}:e);}
+  else{DATA.expenses.push({...d,id:genId("E")});}
+  // Auto-create mileage entry if miles were logged
+  if(d.tripMiles>0){
+    DATA.mileage.push({
+      id:genId("M"), date:d.date, vehicle:d.tripVehicle||"Personal Vehicle (farm use)",
+      purpose:d.description||d.vendor, from:d.tripFrom, to:d.tripTo,
+      miles:d.tripMiles, category:d.tripMileageCat||"Farm Business", notes:`Auto-logged from expense: ${d.vendor}`
+    });
+    saveSheet('mileage');
+  }
+  saveSheet('expenses');closeModal();render();
+}
+
+async function saveExpenseWithReceipt(id){
+  const btn=document.getElementById('save-receipt-btn');
+  if(btn){ btn.disabled=true; btn.textContent='Saving...'; }
+  const d={...getExpenseFormData(),year:getYear(document.getElementById('f-date').value)||currentYear};
+  let receiptUrl='', receiptDriveId='';
+
+  if(pendingReceiptBlob && CONFIG?.driveClientId){
+    try {
+      if(btn) btn.textContent='Uploading to Google Drive...';
+      const filename=`receipt_${d.vendor.replace(/[^a-z0-9]/gi,'_')}_${d.date}_${genId('')}.${pendingReceiptBlob.name?.split('.').pop()||'jpg'}`;
+      const result = await uploadReceiptToDrive(pendingReceiptBlob, filename);
+      receiptUrl = result.viewLink;
+      receiptDriveId = result.fileId;
+    } catch(err){
+      // Don't block saving if Drive upload fails — just save without link
+      console.warn('Drive upload failed:', err);
+      setSyncStatus('err','Receipt upload failed — expense saved without image');
+    }
+  } else if(pendingReceiptBlob && !CONFIG?.driveClientId){
+    setSyncStatus('err','Drive not configured — expense saved without receipt image');
+  }
+
+  const record={...d, receiptUrl, receiptDriveId, id: id||genId("E")};
+  if(id){DATA.expenses=DATA.expenses.map(e=>e.id===id?record:e);}
+  else{DATA.expenses.push(record);}
+  saveSheet('expenses'); closeModal(); render();
+}
+
+function deleteExpense(id){ const e=DATA.expenses.find(x=>x.id===id); confirmDelete(`Delete expense from "${e?.vendor||id}" for ${fmt$(e?.amount)}?`, ()=>{ DATA.expenses=DATA.expenses.filter(e=>e.id!==id);saveSheet('expenses');render(); }); }
+
+// ═══════════════════════════════════════════════════
+// MILEAGE
+// ═══════════════════════════════════════════════════
+function renderMileage(filterYear=currentYear, filterCat="All"){
+  const allYears=[...new Set(DATA.mileage.map(m=>getYear(m.date)).filter(Boolean))].sort((a,b)=>b-a);
+  const rate=IRS_RATES[filterYear]||IRS_RATES[currentYear]||0.67;
+  const allMileItems = DATA.mileage.filter(m=>filterYear==="All"||getYear(m.date)===+filterYear).filter(m=>filterCat==="All"||m.category===filterCat);
+  const items = applySortMileage(allMileItems.length&&SORT.mileage.col ? allMileItems : [...allMileItems].sort((a,b)=>b.date.localeCompare(a.date)));
+  const totalMiles=sum(allMileItems,m=>m.miles);
+  const deductible=totalMiles*rate;
+
+  const byCat=MILEAGE_CATS.map(cat=>({cat,miles:sumWhere(allMileItems,m=>m.category===cat,m=>m.miles)})).filter(x=>x.miles>0).sort((a,b)=>b.miles-a.miles);
+  const byVehicle=[...new Set(allMileItems.map(m=>m.vehicle))].map(v=>({v,miles:sumWhere(allMileItems,m=>m.vehicle===v,m=>m.miles)})).filter(x=>x.miles>0);
+
+  const rows=items.map(m=>`<tr>
+    <td style="color:var(--text-muted);white-space:nowrap">${fmtDate(m.date)}</td>
+    <td style="font-size:13px">${esc(m.vehicle)}</td>
+    <td style="font-weight:600;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.purpose)}</td>
+    <td style="font-size:12px;color:var(--text-muted);white-space:nowrap">${m.from&&m.to?esc(m.from)+" → "+esc(m.to):esc(m.to||m.from||"—")}</td>
+    <td class="mono" style="font-weight:700;color:var(--green-bright);text-align:right">${(+m.miles||0).toLocaleString()}</td>
+    <td><span style="font-size:11px;color:var(--text-muted);background:var(--bg);padding:2px 8px;border-radius:10px;border:1px solid var(--border)">${esc(m.category)}</span></td>
+    <td style="color:var(--text-dim);font-size:12px">${esc(m.notes)||"—"}</td>
+    <td style="white-space:nowrap"><button class="btn-ghost" data-action="edit-mileage" data-id="${m.id}">Edit</button><button class="btn-danger" data-action="del-mileage" data-id="${m.id}" data-label="${esc(m.purpose)}">✕</button></td>
+  </tr>`).join('')||`<tr><td colspan="8" style="text-align:center;color:var(--text-dim);padding:40px">No mileage entries. Click "+ Log Trip" to start.</td></tr>`;
+
+  const catBars=byCat.map(({cat,miles})=>`
+    <div style="margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+        <span style="font-size:13px;color:var(--text-muted)">${esc(cat)}</span>
+        <span class="mono" style="font-size:13px">${miles.toLocaleString()} mi</span>
+      </div>
+      <div class="bar-track"><div class="bar-fill" style="width:${totalMiles?Math.round(miles/totalMiles*100):0}%"></div></div>
+    </div>`).join('');
+
+  return `
+    <div class="section-title"><h2>🚗 Mileage Log</h2><button class="btn btn-primary" onclick="addMileage()">+ Log Trip</button></div>
+    <div class="filter-bar card card-sm" style="margin-bottom:16px">
+      <select id="mile-year" onchange="reRenderMileage()" style="width:120px">
+        <option value="All"${filterYear==="All"?" selected":""}>All Years</option>
+        ${allYears.map(y=>`<option${filterYear===y?" selected":""}>${y}</option>`).join('')}
+      </select>
+      <select id="mile-cat" onchange="reRenderMileage()" style="width:170px">
+        <option value="All"${filterCat==="All"?" selected":""}>All Categories</option>
+        ${MILEAGE_CATS.map(c=>`<option${filterCat===c?" selected":""}>${c}</option>`).join('')}
+      </select>
+      <div class="spacer"></div>
+      <span style="font-size:13px;color:var(--text-dim)">IRS rate ${filterYear==="All"?currentYear:filterYear}: <strong style="color:var(--amber-light)">$${rate.toFixed(3)}/mile</strong></span>
+    </div>
+    <div class="grid-auto" style="margin-bottom:20px">
+      <div class="stat-card"><div class="stat-icon">🛣️</div><div class="stat-value" style="color:var(--green-bright)">${totalMiles.toLocaleString()}</div><div class="stat-label">Total Miles</div><div class="stat-sub">${items.length} trips logged</div></div>
+      <div class="stat-card"><div class="stat-icon">💵</div><div class="stat-value" style="color:var(--amber-light)">${fmt$(deductible)}</div><div class="stat-label">Deductible Value</div><div class="stat-sub">@ $${rate.toFixed(3)}/mi</div></div>
+      ${byVehicle.map(({v,miles})=>`<div class="stat-card"><div class="stat-icon">🚜</div><div class="stat-value" style="color:var(--text-muted);font-size:20px">${miles.toLocaleString()} mi</div><div class="stat-label">${esc(v)}</div></div>`).join('')}
+    </div>
+    <div class="grid-3-1" style="margin-bottom:20px">
+      <div class="card" style="overflow:auto;padding:0">
+        <table><thead><tr>
+          ${thSort('mileage','date','Date')}
+          ${thSort('mileage','vehicle','Vehicle')}
+          ${thSort('mileage','purpose','Purpose')}
+          <th>From → To</th>
+          ${thSort('mileage','miles','Miles')}
+          ${thSort('mileage','category','Category')}
+          ${thSort('mileage','notes','Notes')}
+          <th></th>
+        </tr></thead>
+        <tbody>${rows}
+          ${allMileItems.length>0?`<tr class="total-row"><td colspan="4" style="padding-left:14px">TOTAL</td><td class="mono" style="text-align:right">${totalMiles.toLocaleString()}</td><td colspan="3" style="color:var(--amber-light)">≈ ${fmt$(deductible)} deductible</td></tr>`:""}
+        </tbody></table>
+      </div>
+      <div class="card">
+        <h3 class="serif" style="font-size:16px;font-weight:700;color:var(--green-bright);margin-bottom:16px">By Purpose</h3>
+        ${catBars||`<p style="color:var(--text-dim);font-size:13px">No data for selected filters.</p>`}
+        <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border)">
+          <p style="font-size:12px;color:var(--text-dim);line-height:1.7">📌 <strong style="color:var(--text-muted)">Tax tip:</strong> Use the IRS standard rate <em>or</em> actual vehicle expenses — not both. This log is your documentation.</p>
+        </div>
+      </div>
+    </div>`;
+}
+
+function reRenderMileage(){
+  const y=document.getElementById('mile-year')?.value||"All";
+  const c=document.getElementById('mile-cat')?.value||"All";
+  document.getElementById('content').innerHTML=renderMileage(y==="All"?"All":+y,c);
+  attachHandlers();
+}
+
+function mileageForm(m={}){
+  return `<div class="form-grid">
+    <div class="field"><label>Date</label><input type="date" id="f-date" value="${esc(m.date||"")}"></div>
+    <div class="field"><label>Vehicle</label><select id="f-veh">${VEHICLES.map(v=>`<option${(m.vehicle||"Personal Vehicle (farm use)")===v?" selected":""}>${v}</option>`).join('')}</select></div>
+    <div class="field span-2"><label>Purpose / Description</label><input id="f-purpose" value="${esc(m.purpose||"")}" placeholder="e.g. Livestock purchase at county auction"></div>
+    <div class="field"><label>From</label><input id="f-from" value="${esc(m.from||"")}" placeholder="e.g. Home Ranch"></div>
+    <div class="field"><label>To</label><input id="f-to" value="${esc(m.to||"")}" placeholder="e.g. County Fairgrounds"></div>
+    <div class="field"><label>Miles</label><input type="number" id="f-miles" value="${esc(m.miles||"")}"></div>
+    <div class="field"><label>Category</label><select id="f-cat">${MILEAGE_CATS.map(c=>`<option${m.category===c?" selected":""}>${c}</option>`).join('')}</select></div>
+    <div class="field span-2"><label>Notes</label><input id="f-notes" value="${esc(m.notes||"")}"></div>
+  </div>`;
+}
+
+function getMileageFormData(){
+  return { date:document.getElementById('f-date').value, vehicle:document.getElementById('f-veh').value, purpose:document.getElementById('f-purpose').value, from:document.getElementById('f-from').value, to:document.getElementById('f-to').value, miles:+document.getElementById('f-miles').value||0, category:document.getElementById('f-cat').value, notes:document.getElementById('f-notes').value };
+}
+
+function addMileage(){ openModal("Log a Trip",mileageForm()+`<div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveMileage(null)">Log Trip</button></div>`); }
+function editMileage(id){ const m=DATA.mileage.find(x=>x.id===id); openModal("Edit Trip",mileageForm(m)+`<div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveMileage('${id}')">Save Changes</button></div>`); }
+function saveMileage(id){ const d=getMileageFormData(); if(id){DATA.mileage=DATA.mileage.map(m=>m.id===id?{...m,...d}:m);}else{DATA.mileage.push({...d,id:genId("M")});} saveSheet('mileage');closeModal();reRenderMileage(); }
+function deleteMileage(id){ const m=DATA.mileage.find(x=>x.id===id); confirmDelete(`Delete trip "${m?.purpose||id}"?`, ()=>{ DATA.mileage=DATA.mileage.filter(m=>m.id!==id);saveSheet('mileage');reRenderMileage(); }); }
+
+// ═══════════════════════════════════════════════════
+// SCHEDULE F
+// ═══════════════════════════════════════════════════
+function renderScheduleF(){
+  const yi=DATA.income.filter(i=>getYear(i.date)===currentYear);
+  const ye=DATA.expenses.filter(e=>getYear(e.date)===currentYear);
+  const rate=IRS_RATES[currentYear]||0.67;
+  const yMiles=sumWhere(DATA.mileage,m=>getYear(m.date)===currentYear,m=>m.miles);
+  const mileDeduct=yMiles*rate;
+  const sumI=cat=>sumWhere(yi,i=>i.category===cat,i=>i.gross);
+  const sumE=cat=>sumWhere(ye,e=>e.category===cat,e=>e.amount);
+  const grossIncome=sum(yi,i=>i.gross);
+  const totalExpenses=sum(ye,e=>e.amount)+mileDeduct;
+  const net=grossIncome-totalExpenses;
+
+  function line(num,label,amt,bold=false,highlight=false){
+    return `<div class="sf-line${bold?" bold":""}${highlight?" highlight":""}">
+      <div class="sf-line-num">Line ${num}</div>
+      <div class="sf-line-label">${label}</div>
+      <div class="sf-line-amt" style="color:${highlight?"var(--amber-light)":amt>0?"var(--text)":"var(--text-dim)"}">${amt?fmt$(amt):"—"}</div>
+    </div>`;
+  }
+
+  return `
+    <div class="section-title"><h2>🗂 Schedule F Summary — ${currentYear}</h2></div>
+    <div class="grid-2">
+      <div>
+        <div class="card" style="margin-bottom:20px">
+          <h3 class="serif" style="font-size:17px;font-weight:700;color:var(--green-bright);margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border)">Part I — Farm Income</h3>
+          ${line("1a","Sales of livestock you raised",sumI("Livestock"))}
+          ${line("4","Agricultural / Government payments",sumI("Government"))}
+          ${line("8","Other farm income",sumI("Other"))}
+          ${line("9","Gross Farm Income",grossIncome,true,true)}
+        </div>
+        <div class="card" style="background:#0d2010;border:2px solid ${net>=0?"var(--green-dark)":"#c0392b44"}">
+          <div style="text-align:center;padding:8px 0">
+            <div style="font-size:13px;color:var(--text-muted);font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px">Line 34 — Net Farm Profit / (Loss)</div>
+            <div class="serif" style="font-size:48px;font-weight:900;color:${net>=0?"var(--green-bright)":"var(--red-light)"}">${fmt$(net)}</div>
+            <div style="font-size:12px;color:var(--text-dim);margin-top:8px">Transfer to Schedule 1, Line 6</div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h3 class="serif" style="font-size:17px;font-weight:700;color:var(--amber);margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border)">Part II — Farm Expenses</h3>
+        ${line("11","Chemicals & fertilizer",sumE("Chemicals & Fertilizer"))}
+        ${line("12","Feed purchased",sumE("Feed & Supplements"))}
+        ${line("12b","Custom hire",sumE("Custom Hire"))}
+        ${line("13","Fuel & oil",sumE("Fuel & Oil"))}
+        ${line("14","Depreciation (Form 4562)",sumE("Depreciation"))}
+        ${line("15","Labor hired",sumE("Labor Hired"))}
+        ${line("20","Seeds and plants",sumE("Seed & Plants"))}
+        ${line("22","Repairs and maintenance",sumE("Repairs & Maintenance"))}
+        ${line("23","Taxes",sumE("Taxes"))}
+        ${line("24","Insurance",sumE("Insurance"))}
+        ${line("24b","Rent or lease of land",sumE("Land Rent / Lease"))}
+        ${line("29","Vet, breeding, medicine",sumE("Veterinary & Medicine"))}
+        ${line("32","Other expenses",sumE("Other Expenses"))}
+        ${line("32a",`Mileage (${yMiles.toLocaleString()} mi × $${rate}/mi)`,mileDeduct)}
+        ${line("33","Total Farm Expenses",totalExpenses,true,true)}
+      </div>
+    </div>
+    <div class="card alert alert-warn" style="margin-top:20px">
+      ⚠️ <strong>Tax note:</strong> This summary is for reference only. Verify all figures with your CPA before filing. Purchased breeding livestock may be depreciable on Form 4562. Use either the mileage rate <em>or</em> actual vehicle expenses — not both.
+    </div>`;
+}
+
+// ═══════════════════════════════════════════════════
+// SETUP PAGE
+// ═══════════════════════════════════════════════════
+function renderSetup(){
+  const cfg=CONFIG||{};
+  const sheetsOk=!!(cfg.apiKey&&cfg.spreadsheetId&&cfg.appsScriptUrl);
+  const receiptOk=!!(cfg.anthropicKey&&cfg.driveClientId);
+
+  const appsScriptCode=`function doPost(e) {
+  var params = JSON.parse(e.postData.contents);
+  var ss = SpreadsheetApp.openById("YOUR_SPREADSHEET_ID");
+  var sheet = ss.getSheetByName(params.sheet);
+  if (!sheet) sheet = ss.insertSheet(params.sheet);
+  sheet.clearContents();
+  sheet.getRange(1,1,params.data.length,params.data[0].length).setValues(params.data);
+  return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(ContentService.MimeType.JSON);
+}`;
+
+  return `
+    <div class="section-title"><h2>⚙️ Setup & Configuration</h2></div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px">
+      <div class="alert ${sheetsOk?'alert-success':'alert-info'}">
+        ${sheetsOk?'✓ Google Sheets connected — data syncing':'○ Google Sheets: not yet configured'}
+      </div>
+      <div class="alert ${receiptOk?'alert-success':'alert-info'}">
+        ${receiptOk?'✓ Receipt scanning ready':'○ Receipt scanning: not yet configured'}
+      </div>
+    </div>
+
+    <!-- PART 1: GOOGLE SHEETS -->
+    <div class="card" style="margin-bottom:20px">
+      <h3 class="serif" style="font-size:18px;color:var(--green-bright);margin-bottom:24px">Part 1 — Google Sheets (Data Storage)</h3>
+
+      <div class="setup-step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <h3>Create your Google Sheet</h3>
+          <p>Go to <a href="https://sheets.google.com" target="_blank" style="color:var(--green-bright)">sheets.google.com</a> and create a new blank spreadsheet named <strong>RanchBook Data</strong>. Share it with your spouse (Editor access). Then create these 5 tabs inside it: <code>Cattle</code> <code>Income</code> <code>Expenses</code> <code>Breeding</code> <code>Mileage</code></p>
+        </div>
+      </div>
+
+      <div class="setup-step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <h3>Get your Spreadsheet ID</h3>
+          <p>From the Sheet's URL: <code>https://docs.google.com/spreadsheets/d/<strong>THIS-IS-YOUR-ID</strong>/edit</code></p>
+        </div>
+      </div>
+
+      <div class="setup-step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <h3>Get a Google Sheets API Key</h3>
+          <p>1. Go to <a href="https://console.cloud.google.com" target="_blank" style="color:var(--green-bright)">console.cloud.google.com</a> → New Project → name it RanchBook.<br>
+          2. Search <strong>Google Sheets API</strong> → Enable it.<br>
+          3. Also search <strong>Google Drive API</strong> → Enable it.<br>
+          4. Go to <strong>APIs & Services → Credentials → Create Credentials → API Key</strong>. Copy it.</p>
+        </div>
+      </div>
+
+      <div class="setup-step">
+        <div class="step-num">4</div>
+        <div class="step-body">
+          <h3>Create the Apps Script for saving data</h3>
+          <p>In your Google Sheet → <strong>Extensions → Apps Script</strong>. Paste this code (replace YOUR_SPREADSHEET_ID):</p>
+          <div class="code-block">${esc(appsScriptCode)}</div>
+          <p style="margin-top:8px">Save → <strong>Deploy → New Deployment</strong> → type: Web app → Execute as: Me → Access: Anyone → Deploy. Copy the Web App URL.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- PART 2: RECEIPT SCANNING -->
+    <div class="card" style="margin-bottom:20px">
+      <h3 class="serif" style="font-size:18px;color:var(--amber-light);margin-bottom:24px">Part 2 — Receipt Scanning & Google Drive (Optional)</h3>
+
+      <div class="setup-step">
+        <div class="step-num">5</div>
+        <div class="step-body">
+          <h3>Get an Anthropic API Key (for reading receipts)</h3>
+          <p>1. Go to <a href="https://console.anthropic.com" target="_blank" style="color:var(--green-bright)">console.anthropic.com</a> and sign in.<br>
+          2. Go to <strong>API Keys → Create Key</strong>. Copy it.<br>
+          3. Add a small amount of credit ($5–10 will last years at ~$0.02/receipt).</p>
+        </div>
+      </div>
+
+      <div class="setup-step">
+        <div class="step-num">6</div>
+        <div class="step-body">
+          <h3>Get a Google OAuth Client ID (for saving receipt images to Drive)</h3>
+          <p>1. Back in <a href="https://console.cloud.google.com" target="_blank" style="color:var(--green-bright)">Google Cloud Console</a> (same RanchBook project).<br>
+          2. Go to <strong>APIs & Services → Credentials → Create Credentials → OAuth Client ID</strong>.<br>
+          3. Application type: <strong>Web application</strong>. Name it RanchBook.<br>
+          4. Under <strong>Authorized JavaScript origins</strong>, click Add URI and enter: <code>${esc(window.location.origin||'file://')}</code><br>
+          5. Click Create. Copy the <strong>Client ID</strong> (ends in .apps.googleusercontent.com).<br>
+          6. You may also need to go to <strong>OAuth consent screen</strong> → add your Google email as a test user.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- CREDENTIALS FORM -->
+    <div class="card">
+      <h3 class="serif" style="font-size:18px;color:var(--green-bright);margin-bottom:20px">Your Credentials</h3>
+      <div style="font-size:12px;color:var(--text-dim);margin-bottom:16px">These are saved locally on this device only and never sent anywhere except to Google and Anthropic directly.</div>
+      <h4 style="color:var(--green-bright);margin-bottom:12px;font-size:14px">Google Sheets</h4>
+      <div class="form-grid" style="margin-bottom:20px">
+        <div class="field"><label>Spreadsheet ID</label><input id="cfg-sid" value="${esc(cfg.spreadsheetId||"")}" placeholder="1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgVE2upms"></div>
+        <div class="field"><label>Google API Key <span style="color:var(--text-dim);font-weight:400">(optional)</span></label><input id="cfg-key" value="${esc(cfg.apiKey||"")}" placeholder="AIzaSy..."></div>
+        <div class="field span-2"><label>Apps Script Web App URL</label><input id="cfg-url" value="${esc(cfg.appsScriptUrl||"")}" placeholder="https://script.google.com/macros/s/AKfy.../exec"></div>
+      </div>
+      <h4 style="color:var(--amber-light);margin-bottom:12px;font-size:14px">Receipt Scanning (optional)</h4>
+      <div class="form-grid" style="margin-bottom:20px">
+        <div class="field"><label>Anthropic API Key</label><input id="cfg-anthropic" value="${esc(cfg.anthropicKey||"")}" placeholder="sk-ant-..."></div>
+        <div class="field"><label>Google OAuth Client ID</label><input id="cfg-clientid" value="${esc(cfg.driveClientId||"")}" placeholder="123456789-abc.apps.googleusercontent.com"></div>
+      </div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px">
+        <button class="btn btn-primary" onclick="saveConfig_()">Save & Connect</button>
+        <button class="btn btn-secondary" onclick="testConnection()">Test Sheets Connection</button>
+        ${sheetsOk?`<button class="btn btn-danger" onclick="disconnectSheets()">Disconnect</button>`:""}
+      </div>
+      <div id="cfg-msg" style="margin-top:12px"></div>
+    </div>`;
+}
+
+function saveConfig_(){
+  const cfg={
+    spreadsheetId:document.getElementById('cfg-sid').value.trim(),
+    apiKey:document.getElementById('cfg-key').value.trim(),
+    appsScriptUrl:document.getElementById('cfg-url').value.trim(),
+    anthropicKey:document.getElementById('cfg-anthropic').value.trim(),
+    driveClientId:document.getElementById('cfg-clientid').value.trim(),
+  };
+  if(!cfg.spreadsheetId||!cfg.appsScriptUrl){
+    document.getElementById('cfg-msg').innerHTML=`<div class="alert alert-warn">Please fill in the Spreadsheet ID and Apps Script URL.</div>`;
+    return;
+  }
+  saveConfig(cfg);
+  // Load Google Identity Services if Drive client ID provided
+  if(cfg.driveClientId) loadGoogleIdentityScript();
+  document.getElementById('cfg-msg').innerHTML=`<div class="alert alert-success">✓ Saved! Loading your data from Google Sheets...</div>`;
+  setTimeout(()=>loadAllData().then(render),1000);
+}
+
+async function testConnection(){
+  const cfg={
+    spreadsheetId:document.getElementById('cfg-sid').value.trim(),
+    apiKey:document.getElementById('cfg-key').value.trim(),
+    appsScriptUrl:document.getElementById('cfg-url').value.trim()
+  };
+  const msg=document.getElementById('cfg-msg');
+  msg.innerHTML=`<div class="alert alert-info">Testing connection...</div>`;
+  try{
+    const url=`https://sheets.googleapis.com/v4/spreadsheets/${cfg.spreadsheetId}?key=${cfg.apiKey}&fields=sheets.properties.title`;
+    const r=await fetch(url);
+    if(!r.ok) throw new Error("API error "+r.status);
+    const data=await r.json();
+    const tabs=data.sheets.map(s=>s.properties.title).join(", ");
+    msg.innerHTML=`<div class="alert alert-success">✓ Connected! Found tabs: ${esc(tabs)}</div>`;
+  } catch(e){
+    msg.innerHTML=`<div class="alert alert-warn">✗ Connection failed: ${esc(e.message)}. Double-check your Spreadsheet ID and API Key.</div>`;
+  }
+}
+
+function disconnectSheets(){
+  if(confirm("Disconnect from Google Sheets? Your local session data will remain.")){
+    localStorage.removeItem(SHEETS_CONFIG_KEY);
+    CONFIG=null;
+    setSyncStatus("off","⚙ Not configured");
+    render();
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// EVENT HANDLERS
+// ═══════════════════════════════════════════════════
+function attachHandlers(){
+  document.getElementById('year-picker').value = currentYear;
+  const mp = document.getElementById('year-picker-mobile');
+  if(mp) mp.value = currentYear;
+}
+
+// ── Auto-expand 2-digit years on all date inputs ──
+// Works on both desktop and mobile — fires when you leave a date field
+document.addEventListener('change', e=>{
+  if(e.target.type !== 'date') return;
+  const val = e.target.value;
+  if(!val) return;
+  // Browser date inputs return YYYY-MM-DD — but if user typed a 2-digit year
+  // some browsers interpret it as 1925 instead of 2025, so we fix it
+  const parts = val.split('-');
+  if(parts.length === 3 && parts[0].length === 4){
+    const year = parseInt(parts[0]);
+    if(year < 100){
+      // Fix: treat 00-99 as 2000-2099
+      parts[0] = String(2000 + year).padStart(4,'0');
+      e.target.value = parts.join('-');
+    } else if(year >= 1900 && year < 1970){
+      // Some browsers interpret 2-digit years as 1900s — fix to 2000s
+      parts[0] = String(year + 100);
+      e.target.value = parts.join('-');
+    }
+  }
+});
+
+document.getElementById('year-picker').addEventListener('change', e=>{
+  currentYear=+e.target.value;
+  const mp=document.getElementById('year-picker-mobile');
+  if(mp) mp.value=currentYear;
+  render();
+});
+
+document.getElementById('year-picker-mobile')?.addEventListener('change', e=>{
+  currentYear=+e.target.value;
+  document.getElementById('year-picker').value=currentYear;
+  render();
+});
+
+// ── Event delegation — handles all table action buttons iOS-safely ──
+document.getElementById('content').addEventListener('click', e=>{
+  const btn = e.target.closest('[data-action]');
+  if(!btn) return;
+  const {action, id, label} = btn.dataset;
+  switch(action){
+    case 'sell-cattle':   sellCattle(id); break;
+    case 'edit-cattle':   editCattle(id); break;
+    case 'del-cattle':    deleteCattle(id); break;
+    case 'edit-income':   editIncome(id); break;
+    case 'del-income':    deleteIncome(id); break;
+    case 'edit-expense':  editExpense(id); break;
+    case 'del-expense':   deleteExpense(id); break;
+    case 'edit-breeding': editBreeding(id); break;
+    case 'del-breeding':  deleteBreeding(id); break;
+    case 'edit-mileage':  editMileage(id); break;
+    case 'del-mileage':   deleteMileage(id); break;
+  }
+});
+
+document.querySelectorAll('.nav-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{ currentTab=btn.dataset.tab; render(); });
+});
+
+function loadGoogleIdentityScript(){
+  if(document.getElementById('gsi-script')) return;
+  const s=document.createElement('script');
+  s.id='gsi-script';
+  s.src='https://accounts.google.com/gsi/client';
+  s.onload=()=>{ initGoogleAuth(); };
+  document.head.appendChild(s);
+}
+
+// ═══════════════════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════════════════
+async function init(){
+  CONFIG = loadConfig();
+  if(CONFIG?.driveClientId) loadGoogleIdentityScript();
+  await loadAllData();
+  currentTab='dashboard';
+  render();
+}
+
+init();
+</script>
+</body>
+</html>
